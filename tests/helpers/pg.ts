@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { expect } from 'vitest';
+import { pgErrorOf } from '../../src/db/errors.js';
 
 /** Runs `fn` in a transaction that is always rolled back, so each assertion starts from the same data. */
 export async function inRolledBackTx<T>(client: pg.Client, fn: () => Promise<T>): Promise<T> {
@@ -24,5 +25,8 @@ export async function expectPgError(
     caught = err;
   }
   expect(caught, 'expected a database error').toBeDefined();
-  expect(caught).toMatchObject(constraint ? { code, constraint } : { code });
+  // Unwraps Drizzle's DrizzleQueryError, which keeps the pg error in `cause`.
+  const info = pgErrorOf(caught);
+  expect(info, `not a database error: ${String(caught)}`).not.toBeNull();
+  expect(info).toMatchObject(constraint ? { code, constraint } : { code });
 }

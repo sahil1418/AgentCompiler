@@ -10,6 +10,7 @@ import { createDb, type Db } from '../db/client.js';
 import { registerSessionLoader } from './auth/guards.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerToolRoutes } from './routes/tools.js';
 
 /** The built React app: dist/web, next to dist/server where this file lives after the build. */
 const DEFAULT_WEB_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -68,6 +69,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerHealthRoutes(app, opts.pool);
   registerSessionLoader(app, db);
   registerAuthRoutes(app, db, { secureCookies: opts.secureCookies ?? false });
+  registerToolRoutes(app);
   await opts.register?.(app, db);
 
   const webDir = opts.webDir ?? DEFAULT_WEB_DIR;

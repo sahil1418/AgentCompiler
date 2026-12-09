@@ -141,8 +141,20 @@ describe('login and sessions', () => {
   });
 });
 
+/**
+ * The limit uses a fixed one-minute window from database time. 11 attempts take a few seconds (each
+ * runs scrypt), so start only when at least 15 seconds are left in the current minute; otherwise the
+ * attempts would be split across two windows.
+ */
+async function awayFromWindowEdge(): Promise<void> {
+  const { rows } = await pool.query(`SELECT extract(second FROM now())::float AS s`);
+  const s = rows[0].s as number;
+  if (s > 45) await new Promise((r) => setTimeout(r, (61 - s) * 1000));
+}
+
 describe('login rate limit (10 per minute per client IP)', () => {
   it('blocks the 11th attempt from one IP', async () => {
+    await awayFromWindowEdge();
     const attempt = () =>
       app.inject({
         method: 'POST',
@@ -154,19 +166,39 @@ describe('login rate limit (10 per minute per client IP)', () => {
     const blocked = await attempt();
     expect(blocked.statusCode).toBe(429);
     expect(blocked.json().error.code).toBe('RATE_LIMITED');
-  });
+  }, 90_000);
 
-  it('ignores a faked X-Forwarded-For header when no proxy hop is trusted', async () => {
-    const attempt = (i: number) =>
-      app.inject({
+  it('counts a faked X-Forwarded-For against the real socket IP when no proxy hop is trusted', async () => {
+    for (let i = 0; i < 3; i++) {
+      await app.inject({
         method: 'POST',
         url: '/api/auth/login',
         payload: { ...OWNER, password: 'wrong' },
         remoteAddress: '10.8.8.8',
         headers: { 'x-forwarded-for': `203.0.113.${i}` },
       });
-    for (let i = 0; i < 10; i++) expect((await attempt(i)).statusCode).toBe(401);
-    expect((await attempt(99)).statusCode).toBe(429);
+    }
+    const { rows } = await pool.query(
+      `SELECT key, sum(count)::int AS n FROM rate_limits WHERE bucket = 'login' AND (key = '10.8.8.8' OR key LIKE '203.0.113.%') GROUP BY key`,
+    );
+    expect(rows).toEqual([{ key: '10.8.8.8', n: 3 }]);
+  });
+});
+
+describe('GET /api/tools', () => {
+  it('lists the support tools with their JSON schemas and constraints, for signed-in users only', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/tools' })).statusCode).toBe(401);
+    const sid = await login(OWNER, '10.0.2.1');
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/tools?domain=customer_support',
+      headers: { cookie: sid },
+    });
+    expect(res.statusCode).toBe(200);
+    const tools = res.json().tools as { name: string; argsSchema: { properties: Record<string, unknown> } }[];
+    expect(tools.map((t) => t.name)).toContain('create_refund');
+    const refund = tools.find((t) => t.name === 'create_refund')!;
+    expect(Object.keys(refund.argsSchema.properties).sort()).toEqual(['orderItemId', 'quantity', 'reason']);
   });
 });
 
