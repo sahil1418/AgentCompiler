@@ -1291,6 +1291,7 @@ All routes are JSON under `/api`. Every `/ws/:ws/…` route checks membership an
 | Method | Path | Role |
 |---|---|---|
 | GET | `/tools?domain=` | signed in |
+| GET | `/fake-presets` (the customer messages fake mode accepts, §12.5) | signed in |
 | POST | `/ws/:ws/compile-sessions` `{domain, description, llmMode, agentId?}` → `CompileResult` | builder |
 | POST | `/ws/:ws/compile-sessions/:id/answers` `{answers}` → `CompileResult` | builder |
 | PUT | `/ws/:ws/compile-sessions/:id/draft` `{spec}` → re-validated `CompileResult` | builder |
@@ -1585,6 +1586,9 @@ Fastify's pino JSON logs to stdout, with `runId` and `workspaceId` on run-relate
 | D24 | JSON-only API | **Decided (phase 1):** Fastify's default `text/plain` body parser is removed | A cross-site form can send `text/plain` without a CORS preflight; with only JSON accepted, `SameSite=Lax` plus JSON is enough CSRF protection. |
 | D25 | Client IP | **Decided (phase 1):** `TRUST_PROXY_HOPS` (default 0) sets how many proxy hops are trusted for `X-Forwarded-For`; never `trustProxy: true`. The Render value is confirmed on the deployed instance in phase 7. | A client can't fake its IP to dodge per-IP limits. |
 | D26 | Exactly-once ticket notes | **Decided (phase 5):** `ticket_notes.idempotency_key UNIQUE`, like refunds | A retried `add_ticket_note` can't add the note twice. |
+| D27 | One run per conversation | **Decided (phase 5):** a message while the conversation has a queued, running or waiting run is refused with `RUN_IN_PROGRESS` (409). The conversation row is locked while the run is created. | Runs of one conversation can't interleave tool results or replies. Alternatives: queue later messages (more states), or parallel runs (confusing traces, two refunds racing on the DB constraints). |
+| D28 | Non-transient tool errors | **Decided (phase 5):** an error in the tool transaction that is not transient (for example a DB constraint firing) rolls back, is recorded on the tool call as `failed` with code `DB_<constraint>` (or the error's own code), and is returned to the model as an error result. Never retried, never ignored. | A constraint firing means the gateway missed something (invariant 5); the trace shows it and the agent can hand off. |
+| D29 | Preview denials | **Decided (phase 5):** a denial in the read-only preview (§9.5 step 5) is final for that call; only an allow goes on to the locked recheck, which decides again. | Fail-closed: the preview reads committed data only, and a denial needs no lock. An allow never authorizes anything. |
 
 ---
 

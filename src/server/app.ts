@@ -10,6 +10,8 @@ import { createDb, type Db } from '../db/client.js';
 import { registerSessionLoader } from './auth/guards.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerConversationRoutes } from './routes/conversations.js';
+import { registerRunRoutes } from './routes/runs.js';
 import { registerToolRoutes } from './routes/tools.js';
 
 /** The built React app: dist/web, next to dist/server where this file lives after the build. */
@@ -28,6 +30,10 @@ export type AppOptions = {
    * 0 locally; Render's proxy hop count in production (PLAN P7).
    */
   trustProxyHops?: number;
+  /** Wake trigger for the in-process worker (SPEC §10.11). Defaults to a no-op (no worker). */
+  wakeWorker?: () => void;
+  /** Whether a real AI provider and key are configured. */
+  realAiConfigured?: boolean;
   /** Extra routes (tests use this to exercise guards). */
   register?: (app: FastifyInstance, db: Db) => void | Promise<void>;
 };
@@ -70,6 +76,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerSessionLoader(app, db);
   registerAuthRoutes(app, db, { secureCookies: opts.secureCookies ?? false });
   registerToolRoutes(app);
+  const wakeWorker = opts.wakeWorker ?? (() => undefined);
+  registerConversationRoutes(app, db, { wakeWorker, realAiConfigured: opts.realAiConfigured ?? false });
+  registerRunRoutes(app, db, { wakeWorker });
   await opts.register?.(app, db);
 
   const webDir = opts.webDir ?? DEFAULT_WEB_DIR;
