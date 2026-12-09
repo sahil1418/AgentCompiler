@@ -15,6 +15,20 @@
       "when": 1796846975374,
       "tag": "0001_app_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796847681181,
+      "tag": "0002_identity_support",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796847682927,
+      "tag": "0003_support_triggers",
+      "breakpoints": true
     }
   ]
 }

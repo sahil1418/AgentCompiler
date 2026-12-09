@@ -9,7 +9,12 @@ loadDotEnvIfPresent();
 const env = loadEnv();
 
 const pool = createPool(env.DATABASE_URL);
-const app = await buildApp({ pool, logLevel: env.LOG_LEVEL });
+const app = await buildApp({
+  pool,
+  logLevel: env.LOG_LEVEL,
+  secureCookies: env.NODE_ENV === 'production',
+  trustProxyHops: env.TRUST_PROXY_HOPS,
+});
 
 await runMigrations(env.DATABASE_URL_MIGRATIONS, app.log);
 

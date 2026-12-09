@@ -36,43 +36,46 @@ psql --version
 **Native install (recommended if `docker` isn't found):**
 1. Download the installer from https://www.postgresql.org/download/windows/ (EDB) and run it. Select *PostgreSQL Server* and *Command Line Tools*. Keep port 5432 and remember the `postgres` password.
 2. Add `C:\Program Files\PostgreSQL\17\bin` to your PATH, open a new terminal, and check `psql --version`.
-3. Create the local roles and databases. It asks for two local passwords:
+3. Open a **new** PowerShell window in the project folder and run the setup script. It asks for the `postgres` password and your two sign-in emails, and does the rest:
 
 ```powershell
-psql -U postgres -f scripts/dev-db-init.sql
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local-env.ps1
 ```
 
-**With Docker Desktop instead:** start Postgres 17, then run the same script against it:
+What it does:
+- Creates the roles `agentcompiler_owner` (runs migrations) and `app_user` (the app's restricted role), with generated passwords.
+- Creates the databases `agentcompiler_dev` and `agentcompiler_test` if they don't exist.
+- Writes `.env` (git-ignored) with every connection string and generated secret. It prints only your two app sign-in passwords, once.
 
-```powershell
-docker run -d --name agentcompiler-pg -e POSTGRES_PASSWORD=<choose one> -p 5432:5432 postgres:17
-```
+**Running it again is safe. It never drops or empties anything:**
+- If `.env` already exists, it stops before touching PostgreSQL. Nothing changes.
+- If `.env` is missing, it resets the two role passwords to new values, leaves existing databases and their data alone, and writes a fresh `.env`. It also prints new app sign-in passwords, but **if your users already exist in `agentcompiler_dev`, those new passwords don't apply**: the seed never changes an existing user's password, so keep using your old ones.
 
-```powershell
-docker cp scripts/dev-db-init.sql agentcompiler-pg:/tmp/dev-db-init.sql
-```
+`TEST_DATABASE_URL` uses the `postgres` superuser, because the tests wipe and rebuild `agentcompiler_test` and create test roles. Tests refuse any database whose name doesn't end in `_test`, and any Neon host.
 
-```powershell
-docker exec -it agentcompiler-pg psql -U postgres -f /tmp/dev-db-init.sql
-```
-
-### 2. Environment
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Fill in `.env`: the local connection strings, `TEST_DATABASE_URL`, and generate `SESSION_SECRET` and `VISITOR_HASH_SALT` with:
+**Manual alternative:** `psql -U postgres -f scripts/dev-db-init.sql` creates the same roles and databases (it asks for two passwords), then copy `.env.example` to `.env` and fill it in. Generate secrets with:
 
 ```powershell
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-### 3. Install, test, run
+**With Docker Desktop instead:** start Postgres 17 with `docker run -d --name agentcompiler-pg -e POSTGRES_PASSWORD=<choose one> -p 5432:5432 postgres:17`, then follow the manual alternative against it.
+
+### 2. Install and seed your workspace
 
 ```powershell
 npm ci
 ```
+
+```powershell
+npm run db:migrate
+```
+
+```powershell
+npm run db:seed
+```
+
+### 3. Test and run
 
 ```powershell
 npm test
@@ -96,6 +99,7 @@ The app opens at http://localhost:5173 (the API is on port 3000).
 | `npm run typecheck` / `npm run lint` | Type-check / lint |
 | `npm run db:migrate` | Apply migrations (the app also does this at startup) |
 | `npm run db:create-app-role` | Create the restricted `app_user` role on a database |
+| `npm run db:seed` | Create your standard workspace, your two users and the support data (idempotent) |
 | `npm run db:verify-roles` | Prove `app_user` can't update or delete append-only rows |
 | `npm run db:generate` | Write a new migration from schema changes |
 

@@ -28,6 +28,9 @@ export const envSchema = z.object({
   // The worker runs inside the web process on Render Free (SPEC §5.1).
   RUN_WORKER_IN_API: boolFromString.default(true),
 
+  // Reverse-proxy hops to trust for the client IP. Never "trust everything" (PLAN P7).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+
   // Optional. Unset means real AI is unavailable and only fake mode can be used.
   LLM_PROVIDER: z.enum(['gemini', 'groq']).optional(),
   GEMINI_API_KEY: z.string().min(1).optional(),

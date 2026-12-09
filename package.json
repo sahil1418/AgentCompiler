@@ -20,7 +20,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "db:create-app-role": "tsx scripts/create-app-role.ts",
-    "db:verify-roles": "tsx scripts/verify-roles.ts"
+    "db:verify-roles": "tsx scripts/verify-roles.ts",
+    "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
