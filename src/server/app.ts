@@ -10,6 +10,7 @@ import { createDb, type Db } from '../db/client.js';
 import { registerSessionLoader } from './auth/guards.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerApprovalRoutes } from './routes/approvals.js';
 import { registerConversationRoutes } from './routes/conversations.js';
 import { registerRunRoutes } from './routes/runs.js';
 import { registerToolRoutes } from './routes/tools.js';
@@ -79,6 +80,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const wakeWorker = opts.wakeWorker ?? (() => undefined);
   registerConversationRoutes(app, db, { wakeWorker, realAiConfigured: opts.realAiConfigured ?? false });
   registerRunRoutes(app, db, { wakeWorker });
+  registerApprovalRoutes(app, db, { wakeWorker });
   await opts.register?.(app, db);
 
   const webDir = opts.webDir ?? DEFAULT_WEB_DIR;

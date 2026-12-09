@@ -6,12 +6,17 @@ import type { Db } from '../../db/client.js';
  * overdue retries need no query of their own: claimNext() already picks them up.
  */
 
-/** Pending approvals past their expiry become 'expired', and their runs are queued to hear about it. */
-export async function expireOverdueApprovals(db: Pick<Db, 'execute'>): Promise<number> {
+/**
+ * Pending approvals past their expiry become 'expired', and their runs are queued to hear about it.
+ * Called by the sweep and idle timer, and on every read of approvals (SPEC §11), so expiry is right
+ * even if nothing ran while the app slept.
+ */
+export async function expireOverdueApprovals(db: Pick<Db, 'execute'>, workspaceId?: string): Promise<number> {
+  const scope = workspaceId ? sql`AND workspace_id = ${workspaceId}` : sql``;
   const res = await db.execute(sql`
     WITH expired AS (
       UPDATE approvals SET status = 'expired', decided_at = now()
-       WHERE status = 'pending' AND expires_at <= now()
+       WHERE status = 'pending' AND expires_at <= now() ${scope}
        RETURNING run_id, workspace_id)
     UPDATE runs r SET status = 'queued', next_attempt_at = now()
       FROM expired e
