@@ -1,0 +1,12 @@
+{
+  // Compiles only the code that runs in production (server, worker, core, db, config) to dist/.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "sourceMap": true
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/web/**", "dist", "node_modules"]
+}

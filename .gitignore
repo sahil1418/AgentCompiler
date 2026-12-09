@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Local secrets: connection strings, passwords, API keys. Never commit.
+.env
+.env.*
+!.env.example

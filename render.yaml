@@ -1,0 +1,28 @@
+# Render Blueprint: one FREE web service. The worker runs inside it (SPEC §5.1, §21).
+# Database: Neon Free (not Render Postgres, whose free tier expires after 30 days).
+services:
+  - type: web
+    name: agentcompiler
+    runtime: node
+    plan: free
+    region: singapore
+    # --include=dev: the build needs TypeScript and Vite, which npm would skip when NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npm run build
+    # Migrations run at startup under an advisory lock (no pre-deploy step on the free plan).
+    startCommand: npm start
+    # /healthz never touches the database, so health checks don't keep Neon awake.
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Neon DIRECT connection strings (pooling off). Entered by hand in the dashboard.
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_MIGRATIONS
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: VISITOR_HASH_SALT
+        generateValue: true
+      # AI keys are optional and only added in phase 3.

@@ -1,0 +1,132 @@
+# AgentCompiler
+
+Describe an agent in plain English. AgentCompiler turns it into a checked, versioned agent spec and runs it with its own agent loop. Permissions, approvals, limits and duplicate protection are enforced by the backend and the database, never by the AI.
+
+- What it does and how: [SPEC.md](SPEC.md)
+- Build order and progress: [PLAN.md](PLAN.md)
+- Working rules: [CLAUDE.md](CLAUDE.md)
+
+**Status:** Phase 0. A deployed skeleton: server, migrations, health checks and CI. No agent features yet.
+
+## Runs entirely on free tiers
+
+| Piece | Service |
+|---|---|
+| App (API + worker + web page) | Render Free web service |
+| Database | Neon Free (PostgreSQL 17) |
+| AI | A free-tier API, chosen in phase 3. Optional: fake AI mode works without it. |
+
+What that means in practice:
+- **The app sleeps** after 15 minutes without visitors and takes about a minute to wake. **Background work pauses while it sleeps** and resumes when someone opens the app.
+- **The database sleeps** after 5 minutes without queries. The app is built to let it: health checks never touch the database, and nothing polls it while idle.
+
+## Local setup (Windows)
+
+You need **Node 24** and **Git**, then PostgreSQL 17, either native or through Docker.
+
+### 1. PostgreSQL 17
+
+Check what you have:
+
+```powershell
+docker --version
+psql --version
+```
+
+**Native install (recommended if `docker` isn't found):**
+1. Download the installer from https://www.postgresql.org/download/windows/ (EDB) and run it. Select *PostgreSQL Server* and *Command Line Tools*. Keep port 5432 and remember the `postgres` password.
+2. Add `C:\Program Files\PostgreSQL\17\bin` to your PATH, open a new terminal, and check `psql --version`.
+3. Create the local roles and databases. It asks for two local passwords:
+
+```powershell
+psql -U postgres -f scripts/dev-db-init.sql
+```
+
+**With Docker Desktop instead:** start Postgres 17, then run the same script against it:
+
+```powershell
+docker run -d --name agentcompiler-pg -e POSTGRES_PASSWORD=<choose one> -p 5432:5432 postgres:17
+```
+
+```powershell
+docker cp scripts/dev-db-init.sql agentcompiler-pg:/tmp/dev-db-init.sql
+```
+
+```powershell
+docker exec -it agentcompiler-pg psql -U postgres -f /tmp/dev-db-init.sql
+```
+
+### 2. Environment
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Fill in `.env`: the local connection strings, `TEST_DATABASE_URL`, and generate `SESSION_SECRET` and `VISITOR_HASH_SALT` with:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+### 3. Install, test, run
+
+```powershell
+npm ci
+```
+
+```powershell
+npm test
+```
+
+```powershell
+npm run dev
+```
+
+The app opens at http://localhost:5173 (the API is on port 3000).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | API (with the in-process worker) and the Vite dev server |
+| `npm run build` | Compile the server to `dist/` and build the web app to `dist/web` |
+| `npm start` | Run the built app (what Render runs) |
+| `npm test` | Unit and integration tests. Needs `TEST_DATABASE_URL`; **wipes that database** (its name must end in `_test`). |
+| `npm run test:unit` | Unit tests only, no database |
+| `npm run typecheck` / `npm run lint` | Type-check / lint |
+| `npm run db:migrate` | Apply migrations (the app also does this at startup) |
+| `npm run db:create-app-role` | Create the restricted `app_user` role on a database |
+| `npm run db:verify-roles` | Prove `app_user` can't update or delete append-only rows |
+| `npm run db:generate` | Write a new migration from schema changes |
+
+## Deploying (Render Free + Neon Free)
+
+### Neon
+1. Create a project with **Postgres 17**, in the same region you'll pick on Render (for example Singapore).
+2. In the project's compute settings, if the free plan allows it, set the size to **0.25 CU minimum and maximum**. That protects the 100 compute-hours a month.
+3. Copy the **direct** connection string for `neondb_owner` (*Connect* dialog, with connection pooling **off**). Put it in your local `.env` as `DATABASE_URL_MIGRATIONS`.
+4. Choose a strong `APP_USER_PASSWORD` (the command above generates one), put it in `.env`, then run:
+
+```powershell
+npm run db:migrate
+```
+
+```powershell
+npm run db:create-app-role
+```
+
+5. Build the app's connection string: the same direct host, with user `app_user` and that password. Put it in `.env` as `DATABASE_URL`, then check the role restrictions:
+
+```powershell
+npm run db:verify-roles
+```
+
+### Render
+1. Push this repository to GitHub.
+2. In Render: **New → Blueprint**, pick the repository. It reads `render.yaml`: one **free** web service in Singapore. If Render asks for a credit card, stop: this project must stay free.
+3. In the service's environment, enter `DATABASE_URL` (app_user) and `DATABASE_URL_MIGRATIONS` (neondb_owner), both Neon **direct** strings. `SESSION_SECRET` and `VISITOR_HASH_SALT` are generated for you.
+4. Deploy. Then `/healthz` should return `{"status":"ok"}` and `/readyz` should return `{"status":"ready",…}`.
+
+## CI
+
+GitHub Actions runs typecheck, lint, tests and build on every push, against its own throwaway Postgres 17 container. CI never connects to Neon and never has an AI key.
