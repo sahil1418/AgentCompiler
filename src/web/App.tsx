@@ -65,8 +65,8 @@ export function Layout() {
         )}
       </main>
       <footer>
-        Runs on free hosting: the app sleeps after 15 minutes without visitors and takes about a minute to
-        wake. Background work pauses while it sleeps.
+        Runs on free hosting (Render and Neon free tiers). If you ever see Render&apos;s &quot;service is
+        currently unavailable&quot; page, the instance failed to wake: please tell the owner.
       </footer>
     </div>
   );

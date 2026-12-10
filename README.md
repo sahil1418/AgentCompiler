@@ -12,7 +12,7 @@ Describe an agent in plain English. AgentCompiler turns it into a checked, versi
 
 ## Start here (reviewers)
 
-The app runs on free hosting. **If it has been idle it takes about a minute to wake**: the first page may load slowly. That is expected.
+The app runs on free hosting. An uptime check keeps it awake during the review period, so it should answer straight away. **If you see Render's page "This service is currently unavailable" (HTTP 502)**, the free instance went to sleep and failed to wake; it needs a redeploy from the Render dashboard, so please tell me. See Known limitations.
 
 1. **Try demo.** Open the live app and click **Try demo**. You get your own demo workspace for 24 hours, with test customers, orders and an active *Refund assistant* agent. No sign-up. The **Acting as** menu at the top switches between a builder and an approver.
 2. **Compile an agent.** *Agents → New agent.* Pick **Fake AI** and the preset *Refund helper, amounts not given (asks questions)*, click **Compile**, answer the questions, then **Save as new version**. On the agent's page, **Activate** it. Try the preset *VIP gift cards, Slack and address changes* to see unsupported requests reported instead of invented. With **Real AI** you can type any description.
@@ -38,7 +38,7 @@ Other presets show the rules holding: a refund outside the 30-day window, an alr
 | AI | Groq free tier, `openai/gpt-oss-120b` (see [docs/providers.md](docs/providers.md)). Optional: fake AI mode works without it. |
 
 What that means in practice:
-- **The app sleeps** after 15 minutes without visitors and takes about a minute to wake. **Background work pauses while it sleeps** and resumes when someone opens the app.
+- **The app would sleep** after 15 minutes without visitors, and on 10 December 2026 a sleeping instance did not wake on request (see Known limitations). An external uptime check (UptimeRobot, free) requests `/healthz` every 5 minutes during the review period so it stays awake. `/healthz` never touches the database, so the database still sleeps.
 - **The database sleeps** after 5 minutes without queries. The app is built to let it: health checks never touch the database, and nothing polls it while idle.
 
 ## Known limitations
@@ -48,7 +48,8 @@ What that means in practice:
 - **Recovery after a restart was tested; a hard crash at every point was not.** On the live app, a run interrupted by an instance restart (after its refund was proposed, before it ran) was taken over by the new instance when its 30-second lease expired, and finished with exactly one refund. The app now also receives Render's shutdown signal and stops cleanly. Hard-crash recovery at every crash point (T-RUN-04) is planned for phase 8 and is not verified.
 - **Per-visitor limits are approximate.** Demo creation (3 per hour), sign-in attempts (10 per minute) and the per-visitor real-AI quota are keyed on the client IP. The proxy setting (3 trusted hops: Cloudflare, then Render) was checked from one machine only: the IP matches Cloudflare's client IP and a faked `X-Forwarded-For` header is ignored. Not verified: that two different devices get different keys. Mobile carriers often put many users behind one shared, changing address (carrier-grade NAT), so one visitor can appear as several, and several reviewers can share one. The global cap of 30 active demo workspaces and the app-wide daily AI quota still bound the total. IPv6 clients are keyed on their /64 network.
 - **Real AI is limited by the free tier.** About 80 requests a day for the whole app (20 kept for the owner), planned for Groq's reported cut to 100 a day from 14 December 2026. Telling a per-minute from a per-day provider limit is tested against Groq's documented error format, not live.
-- **The app sleeps on the free plan.** After 15 minutes without visitors; background work (a queued run, a retry) pauses until someone opens the app again.
+- **Render's free instance did not wake from sleep.** Twice on 10 December 2026 the instance stopped after 15 minutes without visitors (our process shut down cleanly) and then every request got Render's 502 "service is currently unavailable" for 5–8 minutes; Render's log shows it never started the process again, and "Restart service" didn't either. Only a deploy brought it back. Our startup was ruled out: a cold boot takes about 11 seconds, migrations included.
+- **An uptime check keeps the app awake during review** (SPEC D33). It's a deliberate, temporary exception to the project's no-pinger rule, which exists to protect the database's free compute hours: `/healthz` never touches the database and the idle worker doesn't poll, so the database still sleeps (checked live). It fits Render's 750 free hours a month only while this is the only free Render service, and it is removed after the interview. If the instance ever sleeps anyway, background work (a queued run, a retry) pauses until it is running again.
 
 ## Local setup (Windows)
 

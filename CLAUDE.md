@@ -43,7 +43,7 @@ These protect money and data. Never weaken one to make a test pass or to save ti
 The project must build and run at zero cost (SPEC §24).
 
 - Never add a paid service, a paid model, or anything that needs a credit card. If a free limit blocks something, say so and stop; don't look for a paid workaround.
-- `/healthz` never touches the database. Nothing polls the database while the worker is idle, and there is no keep-alive pinger.
+- `/healthz` never touches the database. Nothing polls the database while the worker is idle, and there is no keep-alive pinger (one temporary, recorded exception: the external uptime check in SPEC D33, removed after the interview).
 - UI polling stops when the tab is hidden or the thing being watched has finished.
 - Use Neon's **direct** connection string, never the pooled one.
 - Keep memory use within the 512 MB instance: no large in-memory caches, and stream or page anything big.
