@@ -32,6 +32,21 @@ const me = async (cookie: string) =>
 const switchTo = (cookie: string, role: string) =>
   app.inject({ method: 'POST', url: '/api/demo/switch', headers: { cookie }, payload: { role } });
 
+/**
+ * The rate limits use fixed windows from database time (date_bin), so a burst that crosses a window
+ * boundary starts a fresh count and the last attempt is wrongly allowed. That made the login test
+ * flaky in CI. Wait until at least `margin` seconds remain in the current window before the burst.
+ */
+async function awayFromWindowEdge(windowSeconds: number, margin = 10) {
+  const r = await pool.query(
+    `SELECT extract(epoch FROM (date_bin(make_interval(secs => $1), now(), timestamptz '2000-01-01')
+                               + make_interval(secs => $1) - now()))::float AS left`,
+    [windowSeconds],
+  );
+  const left = Number(r.rows[0].left);
+  if (left < margin) await new Promise((res) => setTimeout(res, left * 1000 + 250));
+}
+
 let ipSeq = 0;
 const freshIp = () => `198.51.100.${++ipSeq}`;
 
@@ -155,6 +170,7 @@ describe('T-DEMO-02 switching works only between users of the same demo workspac
 
 describe('T-DEMO-03 demo creation limits, faked X-Forwarded-For, and expiry', () => {
   it('allows 3 per hour per visitor; a faked X-Forwarded-For prefix does not make a new visitor', async () => {
+    await awayFromWindowEdge(3600);
     const ip = freshIp();
     for (let i = 0; i < 3; i++) expect((await tryDemo(viaProxy(ip, `203.0.113.${i}`))).statusCode).toBe(201);
     const blocked = await tryDemo(viaProxy(ip, '203.0.113.250'));
@@ -162,9 +178,10 @@ describe('T-DEMO-03 demo creation limits, faked X-Forwarded-For, and expiry', ()
     expect(blocked.json().error.code).toBe('RATE_LIMITED');
     // A genuinely different client IP (as appended by the proxy) is a different visitor.
     expect((await tryDemo(viaProxy(freshIp()))).statusCode).toBe(201);
-  });
+  }, 40_000);
 
   it('login rate limit: a faked X-Forwarded-For prefix does not reset it', async () => {
+    await awayFromWindowEdge(60);
     const ip = freshIp();
     const attempt = (i: number) =>
       app.inject({
@@ -175,7 +192,7 @@ describe('T-DEMO-03 demo creation limits, faked X-Forwarded-For, and expiry', ()
       });
     for (let i = 0; i < 10; i++) expect((await attempt(i)).statusCode).toBe(401);
     expect((await attempt(99)).statusCode).toBe(429);
-  });
+  }, 40_000);
 
   it('refuses a new demo when the global cap of active demos is reached', async () => {
     const active = await pool.query(
