@@ -53,13 +53,11 @@ export function HeaderInstrument() {
       className={`instrument${left < 1 ? ' off' : ''}`}
       title="Real-AI requests left today for this workspace"
     >
-      <span className="dot" />{' '}
+      <span className="dot" />
       {left < 1 ? (
         'Real AI used up today · fake AI only'
       ) : (
-        <>
-          Real AI available · <span className="num">{left}</span> requests left today
-        </>
+        <span className="num">{`Real AI available · ${left} requests left today`}</span>
       )}
     </span>
   );

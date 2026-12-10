@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { api, inr, type CompileResult } from '../http';
 import { useWorkspace } from '../session';
+import { CompilePipeline, type Saved } from './CompilePipeline';
 import { ModeBadge } from './Trace';
 
 const STATUS_TEXT: Record<CompileResult['status'], string> = {
@@ -33,7 +34,7 @@ function rupeesToPaise(text: string): number | null {
 export function CompileReview({ result }: { result: CompileResult }) {
   const ws = useWorkspace();
   const qc = useQueryClient();
-  const navigate = useNavigate();
+  const [saved, setSaved] = useState<Saved | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [ack, setAck] = useState(false);
   const base = `/api/ws/${ws?.id}/compile-sessions/${result.sessionId}`;
@@ -44,11 +45,11 @@ export function CompileReview({ result }: { result: CompileResult }) {
     onSuccess: (r) => qc.setQueryData(['compile', r.sessionId], r),
   });
   const save = useMutation({
-    mutationFn: () =>
-      api.post<{ agentId: string; versionNumber: number }>(`${base}/save`, { acknowledgeUnsupported: ack }),
+    mutationFn: () => api.post<Saved>(`${base}/save`, { acknowledgeUnsupported: ack }),
     onSuccess: (r) => {
+      setSaved(r);
       void qc.invalidateQueries({ queryKey: ['agents'] });
-      void navigate(`/agents/${r.agentId}`);
+      void qc.invalidateQueries({ queryKey: ['agent', r.agentId] });
     },
   });
 
@@ -74,6 +75,19 @@ export function CompileReview({ result }: { result: CompileResult }) {
         <ModeBadge mode={result.llmMode} />
         <span className={`badge status-${result.status}`}>{STATUS_TEXT[result.status]}</span>
       </div>
+      <CompilePipeline result={result} saved={saved} />
+      {saved && (
+        <div className="card row">
+          <span>
+            Saved as version {saved.versionNumber}. Activate it on the agent page to run conversations with
+            it.
+          </span>
+          <span className="spacer" />
+          <Link className="button" to={`/agents/${saved.agentId}`}>
+            Open the agent
+          </Link>
+        </div>
+      )}
 
       {result.supported.length > 0 && (
         <div className="card">
@@ -132,7 +146,7 @@ export function CompileReview({ result }: { result: CompileResult }) {
 
       {result.defaulted.length > 0 && (
         <div className="card">
-          <h2>Defaulted (platform defaults, not given)</h2>
+          <h2>Defaulted values (not in the description; platform defaults used)</h2>
           <ul>
             {result.defaulted.map((d) => (
               <li key={d.field}>
@@ -165,7 +179,7 @@ export function CompileReview({ result }: { result: CompileResult }) {
 
       {result.draftSpec && <DraftSummary result={result} />}
 
-      {(result.status === 'ready' || result.status === 'needs_review') && (
+      {(result.status === 'ready' || result.status === 'needs_review') && !saved && (
         <div className="card stack">
           {result.unsupported.length > 0 && (
             <label className="inline">

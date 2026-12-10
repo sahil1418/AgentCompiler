@@ -9,6 +9,7 @@ import { ApprovalDetail, Approvals } from './pages/Approvals';
 import { Compile } from './pages/Compile';
 import { Console } from './pages/Console';
 import { RunDetail } from './pages/RunDetail';
+import { StartHere } from './pages/StartHere';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -28,6 +29,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Agents /> },
+      { path: 'start', element: <StartHere /> },
       { path: 'agents/new', element: <Compile /> },
       { path: 'compile/:sessionId', element: <Compile /> },
       { path: 'agents/:agentId', element: <AgentDetail /> },

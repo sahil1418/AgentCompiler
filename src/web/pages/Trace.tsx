@@ -103,7 +103,7 @@ function TraceRow({ row }: { row: Row }) {
 }
 
 /** The flight recorder: every model decision, tool call, policy decision and approval of one run. */
-export function TraceView({ trace }: { trace: Trace }) {
+export function TraceView({ trace, summary = true }: { trace: Trace; summary?: boolean }) {
   const { run } = trace;
   const rows = buildRows(trace);
   const live = UNFINISHED.includes(run.status);
@@ -113,15 +113,17 @@ export function TraceView({ trace }: { trace: Trace }) {
       : `${run.inputTokens.toLocaleString('en-IN')} + ${run.outputTokens.toLocaleString('en-IN')} tokens`;
   return (
     <div className="trace-view">
-      <div className="trace-summary">
-        <StatusBadge status={run.status} />
-        {run.outcome && <span>Outcome: {run.outcome.replace(/_/g, ' ')}</span>}
-        {run.failureReason && <span className="error">Failure: {run.failureReason}</span>}
-        <span className="muted num">
-          {run.stepCount} steps · {run.toolCallCount} tool calls · {tokens}
-          {run.reclaimCount > 0 ? ` · taken over after a restart ${run.reclaimCount}×` : ''}
-        </span>
-      </div>
+      {summary && (
+        <div className="trace-summary">
+          <StatusBadge status={run.status} />
+          {run.outcome && <span>Outcome: {run.outcome.replace(/_/g, ' ')}</span>}
+          {run.failureReason && <span className="error">Failure: {run.failureReason}</span>}
+          <span className="muted num">
+            {run.stepCount} steps · {run.toolCallCount} tool calls · {tokens}
+            {run.reclaimCount > 0 ? ` · taken over after a restart ${run.reclaimCount}×` : ''}
+          </span>
+        </div>
+      )}
       {rows.length === 0 ? (
         <p className="placeholder">{live ? 'Waiting for the first step…' : 'No steps were recorded.'}</p>
       ) : (

@@ -4,9 +4,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AgentCompiler</title>
+    <!-- Preloaded so text never waits on the font (font-display: block); Vite hashes the path. -->
+    <link
+      rel="preload"
+      href="./fonts/schibsted-grotesk-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until React renders (first load and the session check), so the page is never blank. -->
+    <div id="root">
+      <div
+        style="
+          min-height: 100vh;
+          background: #f2f3ef;
+          font:
+            15px/1.5 system-ui,
+            sans-serif;
+          color: #5b6168;
+        "
+      >
+        <div style="height: 52px; background: #fff; border-bottom: 1px solid #d5d8d2"></div>
+        <p style="margin: 0; padding: 32px 24px">Loading AgentCompiler…</p>
+      </div>
+    </div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

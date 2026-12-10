@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { api, type CompileResult, type LlmMode, type Presets } from '../http';
 import { useWorkspace } from '../session';
+import { presetLabel } from '../labels';
+import { CompilePipeline } from './CompilePipeline';
 import { CompileReview } from './CompileReview';
 import { RealAiOption } from './RealAiOption';
 
@@ -54,8 +56,9 @@ function Describe() {
   };
 
   return (
-    <section>
-      <h1>New agent</h1>
+    <section className="stack">
+      <h1>Compile a new agent</h1>
+      <CompilePipeline result={null} saved={null} />
       <form onSubmit={submit} className="stack">
         <fieldset>
           <legend>Domain</legend>
@@ -92,7 +95,7 @@ function Describe() {
                   onChange={() => setPresetKey(p.key)}
                 />
                 <span>
-                  <strong>{p.label}</strong>
+                  <strong>{presetLabel(p.label)}</strong>
                   <br />“{p.text}”<br />
                   <span className="muted">Expect: {p.expect}</span>
                 </span>

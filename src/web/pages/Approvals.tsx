@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, inr, type Approval, type LlmMode, type Message, type Run, type ToolCall } from '../http';
-import { useWorkspace } from '../session';
+import { useMe, useWorkspace } from '../session';
 import { ModeBadge, MoneyStamp, StatusBadge } from './Trace';
 import type { Stamp } from './trace-rows';
 
@@ -31,7 +31,7 @@ export function Approvals() {
           decided
         </label>
         <span className="spacer" />
-        <button onClick={() => void inbox.refetch()} disabled={inbox.isFetching}>
+        <button className="secondary" onClick={() => void inbox.refetch()} disabled={inbox.isFetching}>
           Refresh
         </button>
       </div>
@@ -45,6 +45,7 @@ export function Approvals() {
               <th>Amount</th>
               <th>Status</th>
               <th>Expires</th>
+              <th>Decision</th>
             </tr>
           </thead>
           <tbody>
@@ -58,12 +59,47 @@ export function Approvals() {
                   <StatusBadge status={a.status} />
                 </td>
                 <td>{new Date(a.expiresAt).toLocaleString()}</td>
+                <td>{a.status === 'pending' ? <RowDecision row={a} /> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
     </section>
+  );
+}
+
+/**
+ * Approve or reject from the list. Shown only to an approver who did not start the run (SPEC
+ * separation of duties); the server re-checks both and decides atomically, so this only hides
+ * buttons that would be refused.
+ */
+function RowDecision({ row }: { row: InboxRow }) {
+  const ws = useWorkspace();
+  const me = useMe().data;
+  const qc = useQueryClient();
+  const decide = useMutation({
+    mutationFn: (path: 'approve' | 'reject') => api.post(`/api/ws/${ws?.id}/approvals/${row.id}/${path}`, {}),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['approvals'] });
+      void qc.invalidateQueries({ queryKey: ['approval', row.id] });
+    },
+  });
+  if (!ws?.roles.includes('approver')) return null;
+  if (me && row.startedByUserId === me.user.id)
+    return <span className="muted">You started this run; another approver decides.</span>;
+  return (
+    <div className="stack" style={{ gap: 'var(--space-1)' }}>
+      <div className="row-actions">
+        <button onClick={() => decide.mutate('approve')} disabled={decide.isPending}>
+          Approve
+        </button>
+        <button className="secondary" onClick={() => decide.mutate('reject')} disabled={decide.isPending}>
+          Reject
+        </button>
+      </div>
+      {decide.error && <span className="error">{decide.error.message}</span>}
+    </div>
   );
 }
 

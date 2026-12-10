@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { HeaderInstrument } from './Instrument';
+import { WhatToTry } from './pages/StartHere';
 import { api, ApiError } from './http';
 import { useMe, useWorkspace } from './session';
 
@@ -22,15 +23,6 @@ export function Layout() {
     <div className="app">
       <header className="top">
         <span className="brand">AgentCompiler</span>
-        {me.data && ws && (
-          <nav>
-            <NavLink to="/" end>
-              Agents
-            </NavLink>
-            <NavLink to="/console">Test console</NavLink>
-            {ws.roles.includes('approver') && <NavLink to="/approvals">Approvals</NavLink>}
-          </nav>
-        )}
         <span className="spacer" />
         {me.data && ws && <HeaderInstrument />}
         {me.data && (
@@ -48,24 +40,29 @@ export function Layout() {
           </span>
         )}
       </header>
-      <main>
-        {me.isPending ? (
-          <p className="placeholder">Loading…</p>
-        ) : me.isError ? (
-          <p className="error">Could not reach the server: {me.error.message}</p>
-        ) : me.data ? (
-          ws ? (
-            <Outlet />
+      <div className={me.data && ws ? 'frame' : 'frame bare'}>
+        {me.data && ws && <SideNav roles={ws.roles} />}
+        <main>
+          {me.isPending ? (
+            <p className="placeholder">Loading…</p>
+          ) : me.isError ? (
+            <p className="error">Could not reach the server: {me.error.message}</p>
+          ) : me.data ? (
+            ws ? (
+              <Outlet />
+            ) : (
+              <div className="stack narrow">
+                <p>
+                  You are not a member of any workspace{me.data.isDemo ? ' (this demo has expired)' : ''}.
+                </p>
+                <TryDemo />
+              </div>
+            )
           ) : (
-            <div className="stack narrow">
-              <p>You are not a member of any workspace{me.data.isDemo ? ' (this demo has expired)' : ''}.</p>
-              <TryDemo />
-            </div>
-          )
-        ) : (
-          <SignIn />
-        )}
-      </main>
+            <SignIn />
+          )}
+        </main>
+      </div>
       <footer>Runs on free hosting tiers (Render, Neon, Groq); brief interruptions are possible.</footer>
     </div>
   );
@@ -126,32 +123,7 @@ function SignIn() {
           </form>
         </details>
       </div>
-      <div className="card stack">
-        <h2>What to try</h2>
-        <ol className="steps-list">
-          <li>
-            <strong>Try demo.</strong> You start as the builder.
-          </li>
-          <li>
-            <strong>Send a preset.</strong> In the test console, start a conversation and send “Faulty
-            headphones”.
-          </li>
-          <li>
-            <strong>Approve as the approver.</strong> The ₹7,499 refund waits for a different user; switch to
-            Demo Approver and decide it.
-          </li>
-          <li>
-            <strong>Inspect the trace.</strong> Each step shows the model’s decision, the tool result, the
-            policy check and the approval, with recorded times.
-          </li>
-          <li>
-            <strong>Try fault injection.</strong> Make the next refund call fail and watch the retry.
-          </li>
-          <li>
-            <strong>Compile an agent.</strong> Describe one in English and review the spec it produces.
-          </li>
-        </ol>
-      </div>
+      <WhatToTry />
     </section>
   );
 }
@@ -207,5 +179,24 @@ function DemoSwitcher({ current }: { current: string }) {
       </select>
       {sw.error && <span className="error">{sw.error.message}</span>}
     </label>
+  );
+}
+
+/**
+ * Narrow left navigation. It lists only what the current role can use; the server still enforces every
+ * role (builder: compile and the test console; approver: approvals).
+ */
+function SideNav({ roles }: { roles: string[] }) {
+  const builder = roles.includes('builder');
+  return (
+    <nav className="side" aria-label="Main">
+      <NavLink to="/start">Start here</NavLink>
+      <NavLink to="/" end>
+        Agents
+      </NavLink>
+      {builder && <NavLink to="/agents/new">Compile</NavLink>}
+      {builder && <NavLink to="/console">Test console</NavLink>}
+      {roles.includes('approver') && <NavLink to="/approvals">Approvals</NavLink>}
+    </nav>
   );
 }
