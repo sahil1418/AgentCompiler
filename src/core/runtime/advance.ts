@@ -10,6 +10,7 @@ import {
   type RunRow,
 } from '../../db/repos/runtime.js';
 import { AppError } from '../errors.js';
+import { QUOTA_EXHAUSTED_MESSAGE } from '../llm/quota.js';
 import type { LlmOutcome, LlmProvider } from '../llm/types.js';
 import { PLATFORM_LIMITS } from '../policy/platform.js';
 import { agentSpecSchema, type AgentSpec } from '../spec/schema.js';
@@ -36,6 +37,9 @@ export const REFUSAL_REPLY =
   "I'm not able to help with that here. I've passed your conversation to a member of our team.";
 export const FAILURE_NOTICE =
   'The assistant could not finish this request. A member of our team will follow up.';
+
+/** Wait before retrying after a per-minute AI limit: the minute window has rolled over by then. */
+export const RATE_LIMIT_WAIT_SECONDS = 20;
 
 const PENDING = new Set(['proposed', 'failed_retryable', 'awaiting_approval']);
 
@@ -76,7 +80,11 @@ export async function advance(deps: RuntimeDeps, lease: Lease): Promise<void> {
     try {
       outcome = await provider.generate(request, { purpose: 'agent_step', maxOutputTokens: 1024 });
     } catch (err) {
-      // FAKE_SCRIPT_MISSING is a hard error (invariant 8). Real-provider retries arrive with phase 3.
+      // A per-minute limit (ours or the provider's) is a normal wait-and-retry (SPEC §12.4). The run is
+      // re-queued without a reclaim; the next attempt reserves quota again (invariant 13).
+      if (err instanceof AppError && err.code === 'RATE_LIMITED')
+        return requeueAfter(deps.db, lease, RATE_LIMIT_WAIT_SECONDS);
+      // FAKE_SCRIPT_MISSING is a hard error (invariant 8); QUOTA_EXHAUSTED ends the run with no retry.
       const reason = err instanceof AppError ? err.code : 'LLM_ERROR';
       return finish(deps.db, lease, run, { status: 'failed', reason });
     }
@@ -179,7 +187,23 @@ async function finishIn(tx: Tx, lease: Lease, run: RunRow, f: Finish): Promise<v
            lease_owner = NULL, lease_expires_at = NULL
      WHERE id = ${run.id} AND workspace_id = ${lease.workspaceId}`);
   if (f.status === 'failed' && run.conversationId) {
-    await postSystemMessage(tx, lease.workspaceId, run.conversationId, run.id, FAILURE_NOTICE);
+    const notice = f.reason === 'QUOTA_EXHAUSTED' ? QUOTA_EXHAUSTED_MESSAGE : FAILURE_NOTICE;
+    await postSystemMessage(tx, lease.workspaceId, run.conversationId, run.id, notice);
+  }
+}
+
+/** Gives the run back to the queue, to be picked up again after a wait (not counted as a reclaim). */
+async function requeueAfter(db: Db, lease: Lease, seconds: number): Promise<void> {
+  try {
+    await db.transaction(async (tx) => {
+      await fence(tx, lease);
+      await tx.execute(sql`
+        UPDATE runs SET status = 'queued', lease_owner = NULL, lease_expires_at = NULL,
+               next_attempt_at = now() + make_interval(secs => ${seconds})
+         WHERE id = ${lease.runId}`);
+    });
+  } catch (err) {
+    if (!(err instanceof LeaseLostError)) throw err;
   }
 }
 
