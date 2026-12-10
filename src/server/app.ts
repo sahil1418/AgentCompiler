@@ -15,6 +15,8 @@ import { registerAgentRoutes } from './routes/agents.js';
 import { registerApprovalRoutes } from './routes/approvals.js';
 import { registerCompilerRoutes } from './routes/compiler.js';
 import { registerConversationRoutes } from './routes/conversations.js';
+import { registerDemoRoutes } from './routes/demo.js';
+import { registerFaultRoutes } from './routes/faults.js';
 import { registerRunRoutes } from './routes/runs.js';
 import { registerToolRoutes } from './routes/tools.js';
 
@@ -38,6 +40,8 @@ export type AppOptions = {
   wakeWorker?: () => void;
   /** Whether a real AI provider and key are configured. */
   realAiConfigured?: boolean;
+  /** Salt for demo visitor keys (VISITOR_HASH_SALT). Without it, Try demo is refused. */
+  visitorHashSalt?: string;
   /** Extra routes (tests use this to exercise guards). */
   register?: (app: FastifyInstance, db: Db) => void | Promise<void>;
 };
@@ -94,6 +98,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     },
   });
   registerAgentRoutes(app, db);
+  registerDemoRoutes(app, db, {
+    secureCookies: opts.secureCookies ?? false,
+    ...(opts.visitorHashSalt ? { visitorHashSalt: opts.visitorHashSalt } : {}),
+  });
+  registerFaultRoutes(app, db);
   registerRunRoutes(app, db, { wakeWorker });
   registerApprovalRoutes(app, db, { wakeWorker });
   await opts.register?.(app, db);

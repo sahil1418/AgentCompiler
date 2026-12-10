@@ -18,10 +18,10 @@ export function useMe() {
 }
 
 /** The workspace the screens act in: the user's first one (seeded and demo users have exactly one). */
-export function useWorkspace(): { id: string; name: string; roles: string[] } | null {
+export function useWorkspace(): { id: string; name: string; kind: string; roles: string[] } | null {
   const me = useMe().data;
   const ws = me?.workspaces[0];
-  return ws ? { id: ws.id, name: ws.name, roles: ws.roles } : null;
+  return ws ? { id: ws.id, name: ws.name, kind: ws.kind, roles: ws.roles } : null;
 }
 
 /**

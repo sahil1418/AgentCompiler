@@ -21,6 +21,7 @@ const app = await buildApp({
   logLevel: env.LOG_LEVEL,
   secureCookies: env.NODE_ENV === 'production',
   trustProxyHops: env.TRUST_PROXY_HOPS,
+  visitorHashSalt: env.VISITOR_HASH_SALT,
 });
 
 await runMigrations(env.DATABASE_URL_MIGRATIONS, app.log);

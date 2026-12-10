@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, type AgentRow, type LlmMode, type Message, type Presets, type Trace } from '../http';
 import { pollWhileUnfinished, useWorkspace } from '../session';
+import { FaultPanel } from './FaultPanel';
 import { ModeBadge, StatusBadge, TraceView } from './Trace';
 
 type ConversationView = {
@@ -186,6 +187,7 @@ function Conversation({ id }: { id: string }) {
           </form>
         )}
         {send.error && <p className="error">{send.error.message}</p>}
+        {ws?.kind === 'demo' && <FaultPanel />}
       </div>
       <div className="stack">
         <div className="row">
