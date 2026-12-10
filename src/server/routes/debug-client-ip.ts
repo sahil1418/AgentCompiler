@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { clientLimitKey } from '../auth/client-ip.js';
 import { visitorKey } from './demo.js';
 
 /**
@@ -18,7 +19,7 @@ export function registerClientIpDebugRoute(app: FastifyInstance, salt: string): 
       xRealIp: h['x-real-ip'] ?? null,
       cfConnectingIp: h['cf-connecting-ip'] ?? null,
       trueClientIp: h['true-client-ip'] ?? null,
-      visitorKeyPrefix: visitorKey(salt, req.ip).slice(0, 8),
+      visitorKeyPrefix: visitorKey(salt, clientLimitKey(req.ip)).slice(0, 8),
     };
     req.log.info({ clientIpCheck: seen }, 'client ip check');
     return seen;

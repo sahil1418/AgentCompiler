@@ -9,6 +9,7 @@ import { writeAudit } from '../../db/repos/audit.js';
 import { hitRateLimit } from '../../db/repos/rate-limits.js';
 import { createSession, deleteSession, SESSION_DAYS } from '../../db/repos/sessions.js';
 import { memberships, users, workspaces } from '../../db/schema/index.js';
+import { clientLimitKey } from '../auth/client-ip.js';
 import { sessionCookie } from '../auth/cookies.js';
 import { requireUser } from '../auth/guards.js';
 
@@ -35,7 +36,7 @@ export function registerDemoRoutes(app: FastifyInstance, db: Db, opts: DemoRoute
 
   app.post('/api/demo', async (req, reply) => {
     if (!opts.visitorHashSalt) throw new AppError('DEMO_NOT_CONFIGURED', 'Try demo is not configured.', 503);
-    const key = visitorKey(opts.visitorHashSalt, req.ip);
+    const key = visitorKey(opts.visitorHashSalt, clientLimitKey(req.ip));
     if (!(await hitRateLimit(db, 'demo_create', key, DEMO_PER_VISITOR_PER_HOUR, 3600))) {
       throw new AppError(
         'RATE_LIMITED',

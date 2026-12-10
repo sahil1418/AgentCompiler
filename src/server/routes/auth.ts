@@ -8,6 +8,7 @@ import { writeAudit } from '../../db/repos/audit.js';
 import { hitRateLimit } from '../../db/repos/rate-limits.js';
 import { createSession, deleteSession, SESSION_DAYS } from '../../db/repos/sessions.js';
 import { users, workspaces } from '../../db/schema/index.js';
+import { clientLimitKey } from '../auth/client-ip.js';
 import { clearSessionCookie, sessionCookie } from '../auth/cookies.js';
 import { requireUser } from '../auth/guards.js';
 
@@ -22,7 +23,13 @@ const LOGIN_WINDOW_SECONDS = 60;
 
 export function registerAuthRoutes(app: FastifyInstance, db: Db, opts: { secureCookies: boolean }): void {
   app.post('/api/auth/login', async (req, reply) => {
-    const allowed = await hitRateLimit(db, 'login', req.ip, LOGIN_LIMIT, LOGIN_WINDOW_SECONDS);
+    const allowed = await hitRateLimit(
+      db,
+      'login',
+      clientLimitKey(req.ip),
+      LOGIN_LIMIT,
+      LOGIN_WINDOW_SECONDS,
+    );
     if (!allowed)
       throw new AppError('RATE_LIMITED', 'Too many sign-in attempts. Try again in a minute.', 429);
 
