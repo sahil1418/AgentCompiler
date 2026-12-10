@@ -4,6 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-width: 0;
 }
 .trace-summary {
   display: flex;
@@ -13,6 +14,7 @@
   font-size: var(--size-sm);
   padding-bottom: var(--space-3);
   border-bottom: var(--rule);
+  overflow-wrap: anywhere;
 }
 .timeline {
   list-style: none;
@@ -97,6 +99,7 @@
   margin-top: var(--space-1);
   font-size: var(--size-xs);
   color: var(--graphite-2);
+  overflow-wrap: anywhere;
 }
 .tl-retry {
   color: var(--retry);
@@ -109,6 +112,7 @@
   border-left-width: 3px;
   border-radius: var(--radius-control);
   color: var(--blocked);
+  overflow-wrap: anywhere;
 }
 
 /* Money events: stamped blocks with a status-coloured border and the amount in large tabular figures. */
@@ -119,6 +123,7 @@
   border-left-width: 4px;
   border-radius: var(--radius-control);
   max-width: 30rem;
+  overflow-wrap: anywhere;
 }
 .stamp.tone-executed {
   border-color: var(--executed);
@@ -131,7 +136,8 @@
 }
 .stamp-head {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
   align-items: baseline;
   justify-content: space-between;
 }
@@ -164,6 +170,10 @@
 }
 
 /* The collapsible inspector holds the raw records: arguments, policy, result, model response. */
+.inspector {
+  min-width: 0;
+  max-width: 100%;
+}
 .inspector summary {
   cursor: pointer;
   color: var(--graphite);
@@ -280,6 +290,7 @@
   display: grid;
   grid-template-columns: 4rem minmax(0, 1fr);
   gap: var(--space-2);
+  overflow-wrap: anywhere;
 }
 .tl-attempts li > span:first-child {
   color: var(--graphite-2);
@@ -312,4 +323,23 @@
 }
 .tl-attempts li.is-new {
   animation: row-arrive 180ms ease-out both;
+}
+
+@media (max-width: 600px) {
+  .tl-row {
+    grid-template-columns: 4.5rem 1rem minmax(0, 1fr);
+    column-gap: var(--space-1);
+    padding-right: var(--space-2);
+  }
+  .tl-time {
+    font-size: var(--size-xs);
+    overflow-wrap: anywhere;
+  }
+  .stamp {
+    padding: var(--space-2);
+  }
+  .tl-attempts li {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    gap: var(--space-1);
+  }
 }

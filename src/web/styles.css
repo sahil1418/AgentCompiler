@@ -54,6 +54,8 @@ header.top nav a.active {
   font-size: var(--size-sm);
   color: var(--graphite-2);
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: var(--space-3);
   align-items: center;
 }
@@ -67,11 +69,14 @@ header.top nav a.active {
   border: var(--rule);
   border-radius: var(--radius-control);
   padding: 0.125rem var(--space-2);
-  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   color: var(--graphite);
   background: var(--panel);
 }
 .instrument .dot {
+  flex-shrink: 0;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
@@ -93,6 +98,7 @@ header.top nav a.active {
 
 main {
   flex: 1;
+  min-width: 0;
   width: 100%;
   max-width: 1240px;
   margin: 0 auto;
@@ -152,6 +158,7 @@ kbd {
 .stack {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: var(--space-4);
 }
 .spacer {
@@ -162,6 +169,8 @@ kbd {
   border: var(--rule);
   border-radius: var(--radius-panel);
   padding: var(--space-4) var(--space-5);
+  min-width: 0;
+  box-sizing: border-box;
 }
 .card.warn {
   border-color: var(--awaiting);
@@ -192,6 +201,10 @@ label.inline {
   align-items: center;
   gap: var(--space-2);
 }
+label.inline input,
+label.preset input {
+  flex-shrink: 0;
+}
 label.preset {
   flex-direction: row;
   align-items: flex-start;
@@ -200,6 +213,7 @@ label.preset {
   border-bottom: var(--rule);
 }
 fieldset {
+  min-width: 0;
   border: var(--rule);
   border-radius: var(--radius-panel);
   display: flex;
@@ -217,6 +231,9 @@ legend {
 input,
 select,
 textarea {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   font: inherit;
   color: var(--graphite);
   background: var(--panel);
@@ -226,6 +243,13 @@ textarea {
 }
 .row input {
   flex: 1;
+}
+.message-composer {
+  align-items: flex-end;
+}
+.message-composer label {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 button,
 a.button {
@@ -364,7 +388,7 @@ pre {
 /* Console: conversation on the left, the trace (the main instrument) on the right. */
 .console {
   display: grid;
-  grid-template-columns: minmax(300px, 0.85fr) minmax(400px, 1.4fr);
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr);
   gap: var(--space-6);
   align-items: start;
 }
@@ -384,6 +408,8 @@ pre {
   border-radius: var(--radius-panel);
   padding: var(--space-2) var(--space-3);
   max-width: 92%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
 .msg .who-said {
   font-size: var(--size-xs);
@@ -642,6 +668,8 @@ nav.side a.active {
   border-top: 3px solid var(--hairline);
   font-size: var(--size-sm);
   color: var(--graphite-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .pipeline li + li {
   border-left: var(--rule);
@@ -688,6 +716,7 @@ nav.side a.active {
 }
 .row-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -772,4 +801,69 @@ details[open]::details-content {
 }
 .pipeline-wrap .pipe-bar {
   z-index: 1;
+}
+
+/* On phones, keep controls within the viewport and show each compile stage in full. */
+@media (max-width: 600px) {
+  header.top {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+  .who {
+    width: 100%;
+  }
+  .who label.inline {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  main {
+    padding: var(--space-5) var(--space-4);
+  }
+  .card {
+    padding: var(--space-4);
+  }
+  footer {
+    padding: var(--space-4);
+  }
+  .landing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .facts dd + dt {
+    margin-top: var(--space-2);
+  }
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(4.5rem, 1fr);
+  }
+  .pipeline li {
+    border-top: none;
+    border-left: 3px solid var(--hairline);
+  }
+  .pipeline li + li {
+    border-top: var(--rule);
+    border-left-width: 3px;
+  }
+  /* The state colour moves to the left edge; the top edge stays a plain divider between stages. */
+  .pipeline li.done {
+    border-top-color: var(--hairline);
+    border-left-color: var(--ultramarine);
+  }
+  .pipeline li.stopped {
+    border-top-color: var(--hairline);
+    border-left-color: var(--blocked);
+  }
+  .pipeline-wrap .pipe-bar {
+    top: calc(var(--stage) * 25%);
+    left: 0;
+    width: 3px;
+    height: 25%;
+    transition: top 240ms ease-out;
+  }
 }

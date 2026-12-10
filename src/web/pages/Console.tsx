@@ -55,7 +55,7 @@ function StartConversation() {
 
   if (!ws?.roles.includes('builder')) return <p>Only builders can use the test console.</p>;
   return (
-    <section>
+    <section className="stack">
       <h1>Test console</h1>
       <form className="stack card narrow" onSubmit={submit}>
         <label>
@@ -197,12 +197,15 @@ function Conversation({ id }: { id: string }) {
             </ul>
           </div>
         ) : (
-          <form onSubmit={submit} className="row">
-            <input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Message as the customer"
-            />
+          <form onSubmit={submit} className="row message-composer">
+            <label>
+              Customer message
+              <input
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Message as the customer"
+              />
+            </label>
             <button type="submit" disabled={busy || !text.trim() || send.isPending}>
               <Working busy={send.isPending} idle="Send" working="Sending…" />
             </button>
