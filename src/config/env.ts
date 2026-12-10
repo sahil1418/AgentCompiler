@@ -35,6 +35,12 @@ export const envSchema = z.object({
   LLM_PROVIDER: z.enum(['gemini', 'groq']).optional(),
   GEMINI_API_KEY: z.string().min(1).optional(),
   GROQ_API_KEY: z.string().min(1).optional(),
+  GROQ_MODEL: z.string().min(1).default('openai/gpt-oss-120b'),
+  // The provider's free requests per day for the model (Groq's x-ratelimit-limit-requests header said
+  // 1000 on 10 Dec 2026). Default 100: SPEC §12.2 plans for Groq's reported cut to 100 from 14 Dec.
+  GROQ_REQUESTS_PER_DAY: z.coerce.number().int().min(1).default(100),
+  // Tokens per minute for the model (x-ratelimit-limit-tokens: 8000 on 10 Dec 2026).
+  GROQ_TOKENS_PER_MINUTE: z.coerce.number().int().min(1000).default(8000),
 });
 
 export type Env = z.infer<typeof envSchema>;

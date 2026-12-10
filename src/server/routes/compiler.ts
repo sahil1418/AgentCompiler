@@ -5,13 +5,16 @@ import { saveCompile } from '../../core/compiler/save.js';
 import { answerSchema, type CompilerModel } from '../../core/compiler/types.js';
 import { AppError } from '../../core/errors.js';
 import { COMPILE_PRESETS, findCompilePreset } from '../../core/llm/fake/compile-presets.js';
+import { requireQuotaLeft, type QuotaLimits } from '../../core/llm/quota.js';
 import type { LlmMode } from '../../core/llm/types.js';
 import type { Db } from '../../db/client.js';
 import { requireWorkspaceRole } from '../auth/guards.js';
 
 export type CompilerRouteOptions = {
   /** The compiler model for a mode. Real mode throws REAL_AI_NOT_CONFIGURED until phase 3. */
-  compilerModelFor: (mode: LlmMode) => CompilerModel;
+  compilerModelFor: (mode: LlmMode, workspaceId: string) => CompilerModel;
+  /** Real-AI quota limits, to refuse a real compile up front when today's budget is gone. */
+  realAiLimits: QuotaLimits | null;
 };
 
 const wsParams = z.object({ ws: z.string().uuid() });
@@ -55,7 +58,8 @@ export function registerCompilerRoutes(app: FastifyInstance, db: Db, opts: Compi
         400,
       );
     }
-    const model = opts.compilerModelFor(body.llmMode);
+    const model = opts.compilerModelFor(body.llmMode, ws);
+    if (body.llmMode === 'real' && opts.realAiLimits) await requireQuotaLeft(db, opts.realAiLimits, ws);
     const result = await startCompile(db, model, {
       workspaceId: ws,
       userId: user.id,
@@ -76,7 +80,11 @@ export function registerCompilerRoutes(app: FastifyInstance, db: Db, opts: Compi
     const { ws, id } = sessionParams.parse(req.params);
     requireWorkspaceRole(req, ws, ['builder']);
     const { answers } = answersBody.parse(req.body);
-    return answerCompile(db, opts.compilerModelFor, { workspaceId: ws, sessionId: id, answers });
+    return answerCompile(db, (mode) => opts.compilerModelFor(mode, ws), {
+      workspaceId: ws,
+      sessionId: id,
+      answers,
+    });
   });
 
   app.post('/api/ws/:ws/compile-sessions/:id/save', async (req) => {

@@ -1,6 +1,7 @@
 import { loadDotEnvIfPresent, loadEnv } from '../config/env.js';
 import { AppError } from '../core/errors.js';
 import { fakeProvider } from '../core/llm/fake/provider.js';
+import { createRealAi } from '../core/llm/real.js';
 import { createDb, createPool } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { startWorker, type Worker } from '../worker/index.js';
@@ -11,12 +12,14 @@ loadDotEnvIfPresent();
 const env = loadEnv();
 
 const pool = createPool(env.DATABASE_URL);
+// Real AI only when LLM_PROVIDER and its key are set; fake mode never depends on it (SPEC §12.1).
+const realAi = createRealAi(env);
 // The worker starts after the app is built; routes reach it through this late-bound wake trigger.
 let worker: Worker | null = null;
 const app = await buildApp({
   pool,
   wakeWorker: () => worker?.wake(),
-  realAiConfigured: false, // phase 3 adds the real provider adapter
+  realAi,
 
   logLevel: env.LOG_LEVEL,
   secureCookies: env.NODE_ENV === 'production',
@@ -27,13 +30,16 @@ const app = await buildApp({
 await runMigrations(env.DATABASE_URL_MIGRATIONS, app.log);
 
 if (env.RUN_WORKER_IN_API) {
+  const db = createDb(pool);
   worker = startWorker({
-    db: createDb(pool),
+    db,
     log: app.log,
     retryDelaysMs: [1_000, 4_000, 16_000],
     providerFor: (run) => {
       if (run.llmMode === 'fake') return fakeProvider;
-      throw new AppError('REAL_AI_NOT_CONFIGURED', 'Real AI is not available yet.', 409);
+      if (!realAi)
+        throw new AppError('REAL_AI_NOT_CONFIGURED', 'Real AI is not configured on this server.', 409);
+      return realAi.agentProvider(db, run.workspaceId, run.id);
     },
   });
 }

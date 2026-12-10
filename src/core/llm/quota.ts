@@ -194,3 +194,9 @@ export async function remainingQuota(
     scopes: out,
   };
 }
+
+/** Real-mode actions that can't fit are refused before they start, with the fixed message (§12.4). */
+export async function requireQuotaLeft(db: Db, limits: QuotaLimits, workspaceId: string): Promise<void> {
+  const r = await remainingQuota(db, limits, workspaceId);
+  if (r.requestsLeft < 1) throw new AppError('QUOTA_EXHAUSTED', QUOTA_EXHAUSTED_MESSAGE, 429);
+}

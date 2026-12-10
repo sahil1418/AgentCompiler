@@ -1,0 +1,33 @@
+{
+  "id": "chatcmpl-6caf924f-6436-4b48-8b7d-edc13d8ca0cc",
+  "object": "chat.completion",
+  "created": 1796898735,
+  "model": "openai/gpt-oss-120b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Your order **ORD-1002** has been **delivered** (delivered on 2026‑12‑02)."
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "queue_time": 0.875931309,
+    "prompt_tokens": 265,
+    "prompt_time": 0.018556002,
+    "completion_tokens": 30,
+    "completion_time": 0.063230501,
+    "total_tokens": 295,
+    "total_time": 0.081786503
+  },
+  "usage_breakdown": null,
+  "system_fingerprint": "fp_90620edd96",
+  "x_groq": {
+    "id": "req_01m9fr5g6vex2vgd2r7w56qrss",
+    "seed": 567840721
+  },
+  "service_tier": "on_demand"
+}

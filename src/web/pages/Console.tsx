@@ -36,6 +36,12 @@ function StartConversation() {
       api.get<{ customers: { id: string; name: string; email: string }[] }>(`/api/ws/${ws?.id}/customers`),
     enabled: Boolean(ws),
   });
+  // Fetched once when the form opens; no polling (CLAUDE.md zero-cost rules).
+  const quota = useQuery({
+    queryKey: ['quota', ws?.id],
+    queryFn: () => api.get<{ realAi: boolean; requestsLeft?: number }>(`/api/ws/${ws?.id}/quota`),
+    enabled: Boolean(ws),
+  });
   const runnable = agents.data?.agents.filter((a) => a.activeVersionId) ?? [];
   const start = useMutation({
     mutationFn: () =>
@@ -86,6 +92,13 @@ function StartConversation() {
           </label>
           <label className="inline">
             <input type="radio" checked={mode === 'real'} onChange={() => setMode('real')} /> Real AI
+            <span className="muted">
+              {quota.data
+                ? quota.data.realAi
+                  ? `(${quota.data.requestsLeft ?? 0} AI requests left today; a reply uses several)`
+                  : '(not configured on this server)'
+                : ''}
+            </span>
           </label>
         </fieldset>
         <div>

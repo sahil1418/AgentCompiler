@@ -24,7 +24,8 @@
     "db:neon:migrate": "tsx src/db/migrate-cli.ts --target=neon",
     "db:neon:create-app-role": "tsx scripts/create-app-role.ts --target=neon",
     "db:neon:verify-roles": "tsx scripts/verify-roles.ts --target=neon",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed.ts",
+    "llm:smoke": "tsx scripts/llm-smoke.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

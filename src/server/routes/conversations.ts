@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../core/errors.js';
 import { CUSTOMER_PRESETS, findCustomerPreset } from '../../core/llm/fake/presets.js';
+import { requireQuotaLeft, type QuotaLimits } from '../../core/llm/quota.js';
 import type { Db } from '../../db/client.js';
 import { hitRateLimit } from '../../db/repos/rate-limits.js';
 import { loadConversation, loadConversationMessages } from '../../db/repos/runtime.js';
@@ -16,8 +17,8 @@ const UNFINISHED = ['queued', 'running', 'waiting_approval'];
 export type RuntimeRouteOptions = {
   /** Wake trigger (SPEC §10.11): a run was queued. */
   wakeWorker: () => void;
-  /** Whether a real AI provider and key are configured. Fake mode never needs one. */
-  realAiConfigured: boolean;
+  /** Real AI (provider, model, quota limits), or null: then only fake mode works. */
+  realAi: { provider: string; model: string; limits: QuotaLimits } | null;
 };
 
 const wsParams = z.object({ ws: z.string().uuid() });
@@ -35,6 +36,21 @@ const messageBody = z.object({ content: z.string().trim().min(1).max(2000) }).st
 const notFound = () => new AppError('NOT_FOUND', 'Not found.', 404);
 
 export function registerConversationRoutes(app: FastifyInstance, db: Db, opts: RuntimeRouteOptions): void {
+  /**
+   * Real mode needs a configured provider and quota left today; otherwise it is refused here, before
+   * anything starts (SPEC §12.4). Fake mode is never offered automatically in its place (§12.5).
+   */
+  async function requireRealAi(ws: string): Promise<void> {
+    if (!opts.realAi) {
+      throw new AppError(
+        'REAL_AI_NOT_CONFIGURED',
+        'Real AI is not configured on this server. Use fake AI mode.',
+        409,
+      );
+    }
+    await requireQuotaLeft(db, opts.realAi.limits, ws);
+  }
+
   /** The fixed agent descriptions and customer messages fake mode accepts (SPEC §12.5). */
   app.get('/api/fake-presets', async (req) => {
     requireUser(req);
@@ -67,13 +83,7 @@ export function registerConversationRoutes(app: FastifyInstance, db: Db, opts: R
     const user = requireWorkspaceRole(req, ws, ['builder']);
     const body = createBody.parse(req.body);
     // The mode is fixed here for the whole conversation and never switched automatically (§12.5).
-    if (body.llmMode === 'real' && !opts.realAiConfigured) {
-      throw new AppError(
-        'REAL_AI_NOT_CONFIGURED',
-        'Real AI is not configured on this server. Use fake AI mode.',
-        409,
-      );
-    }
+    if (body.llmMode === 'real') await requireRealAi(ws);
     const [agent] = await db
       .select()
       .from(agents)
@@ -134,6 +144,7 @@ export function registerConversationRoutes(app: FastifyInstance, db: Db, opts: R
         400,
       );
     }
+    if (conv.llmMode === 'real') await requireRealAi(ws);
     const runId = await db.transaction(async (tx) => {
       // Locks the conversation so two messages can't both start a run.
       await tx
@@ -160,8 +171,8 @@ export function registerConversationRoutes(app: FastifyInstance, db: Db, opts: R
           startedByUserId: user.id,
           trigger: 'customer_message',
           llmMode: conv.llmMode,
-          provider: conv.llmMode === 'fake' ? 'fake' : 'pending',
-          model: conv.llmMode === 'fake' ? 'fake' : 'pending',
+          provider: conv.llmMode === 'fake' ? 'fake' : (opts.realAi?.provider ?? 'none'),
+          model: conv.llmMode === 'fake' ? 'fake' : (opts.realAi?.model ?? 'none'),
         })
         .returning({ id: runs.id });
       await tx

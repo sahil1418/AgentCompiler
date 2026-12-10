@@ -7,7 +7,7 @@ import type pg from 'pg';
 import { ZodError } from 'zod';
 import { AppError } from '../core/errors.js';
 import { fakeCompilerModel } from '../core/llm/fake/compile-presets.js';
-import type { QuotaLimits } from '../core/llm/quota.js';
+import type { RealAi } from '../core/llm/real.js';
 import { createDb, type Db } from '../db/client.js';
 import { registerSessionLoader } from './auth/guards.js';
 import { registerAuthRoutes } from './routes/auth.js';
@@ -40,10 +40,8 @@ export type AppOptions = {
   trustProxyHops?: number;
   /** Wake trigger for the in-process worker (SPEC §10.11). Defaults to a no-op (no worker). */
   wakeWorker?: () => void;
-  /** Whether a real AI provider and key are configured. */
-  realAiConfigured?: boolean;
-  /** Real-AI quota limits (SPEC §12.4); set only when a real provider is configured. */
-  quotaLimits?: QuotaLimits;
+  /** Real AI (provider, model, quota limits), or null/absent: then only fake mode works. */
+  realAi?: RealAi | null;
   /** Salt for demo visitor keys (VISITOR_HASH_SALT). Without it, Try demo is refused. */
   visitorHashSalt?: string;
   /** Extra routes (tests use this to exercise guards). */
@@ -89,17 +87,21 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerAuthRoutes(app, db, { secureCookies: opts.secureCookies ?? false });
   registerToolRoutes(app);
   const wakeWorker = opts.wakeWorker ?? (() => undefined);
-  registerConversationRoutes(app, db, { wakeWorker, realAiConfigured: opts.realAiConfigured ?? false });
+  const realAi = opts.realAi ?? null;
+  registerConversationRoutes(app, db, { wakeWorker, realAi });
   registerCompilerRoutes(app, db, {
-    // Real-AI compiling arrives with the real provider (phase 3); until then real mode is refused.
-    compilerModelFor: (mode) => {
+    compilerModelFor: (mode, workspaceId) => {
       if (mode === 'fake') return fakeCompilerModel;
-      throw new AppError(
-        'REAL_AI_NOT_CONFIGURED',
-        'Real AI is not configured on this server. Use fake AI mode.',
-        409,
-      );
+      if (!realAi) {
+        throw new AppError(
+          'REAL_AI_NOT_CONFIGURED',
+          'Real AI is not configured on this server. Use fake AI mode.',
+          409,
+        );
+      }
+      return realAi.compilerModel(db, workspaceId);
     },
+    realAiLimits: realAi?.limits ?? null,
   });
   registerAgentRoutes(app, db);
   registerDemoRoutes(app, db, {
@@ -107,7 +109,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     ...(opts.visitorHashSalt ? { visitorHashSalt: opts.visitorHashSalt } : {}),
   });
   registerFaultRoutes(app, db);
-  registerQuotaRoutes(app, db, opts.quotaLimits ?? null);
+  registerQuotaRoutes(app, db, realAi?.limits ?? null);
   registerRunRoutes(app, db, { wakeWorker });
   registerApprovalRoutes(app, db, { wakeWorker });
   await opts.register?.(app, db);

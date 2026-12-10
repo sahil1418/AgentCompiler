@@ -1,0 +1,81 @@
+{
+  "_note": "Hand-written in the shape of Groq's documented chat-completions responses (OpenAI-compatible). Recorded responses from the smoke test sit next to this file as recorded-*.json.",
+  "toolCall": {
+    "id": "chatcmpl-doc-1",
+    "object": "chat.completion",
+    "model": "openai/gpt-oss-120b",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "tool_calls",
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "reasoning": "Need the order first.",
+          "tool_calls": [
+            {
+              "id": "fc_doc_1",
+              "type": "function",
+              "function": { "name": "get_order", "arguments": "{\"orderNumber\":\"ORD-1001\"}" }
+            }
+          ]
+        }
+      }
+    ],
+    "usage": { "prompt_tokens": 812, "completion_tokens": 41, "total_tokens": 853 }
+  },
+  "twoCalls": {
+    "id": "chatcmpl-doc-2",
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_doc_2a",
+              "type": "function",
+              "function": { "name": "get_order", "arguments": "{\"orderNumber\":\"ORD-1001\"}" }
+            },
+            {
+              "id": "fc_doc_2b",
+              "type": "function",
+              "function": { "name": "get_order", "arguments": "not json" }
+            }
+          ]
+        }
+      }
+    ],
+    "usage": { "prompt_tokens": 800, "completion_tokens": 60 }
+  },
+  "finalText": {
+    "id": "chatcmpl-doc-3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "message": { "role": "assistant", "content": "Your order ORD-1001 was delivered." }
+      }
+    ],
+    "usage": { "prompt_tokens": 900, "completion_tokens": 12 }
+  },
+  "truncated": {
+    "id": "chatcmpl-doc-4",
+    "choices": [{ "finish_reason": "length", "message": { "role": "assistant", "content": "Your order" } }],
+    "usage": { "prompt_tokens": 900, "completion_tokens": 1024 }
+  },
+  "rateLimitMinute": {
+    "error": {
+      "message": "Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Used 7900, Requested 500. Please try again in 3s.",
+      "type": "tokens",
+      "code": "rate_limit_exceeded"
+    }
+  },
+  "rateLimitDay": {
+    "error": {
+      "message": "Rate limit reached for model `openai/gpt-oss-120b` on requests per day (RPD): Limit 1000, Used 1000, Requested 1. Please try again in 12m.",
+      "type": "requests",
+      "code": "rate_limit_exceeded"
+    }
+  }
+}

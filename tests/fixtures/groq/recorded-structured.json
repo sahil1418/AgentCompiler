@@ -1,0 +1,37 @@
+{
+  "id": "chatcmpl-d3a8a552-299f-4e68-be69-3790cd5c18e2",
+  "object": "chat.completion",
+  "created": 1796898733,
+  "model": "openai/gpt-oss-120b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"providedValues\": [\n    {\n      \"field\": \"tools.create_refund.constraints.maxAmountPaise\",\n      \"value\": 500000\n    },\n    {\n      \"field\": \"tools.create_refund.constraints.allowedReasons\",\n      \"value\": [\n        \"damaged\"\n      ]\n    }\n  ],\n  \"supported\": [\n    {\n      \"request\": \"Look up the customer's orders\",\n      \"mappedTo\": [\n        \"list_customer_orders\",\n        \"get_order\"\n      ]\n    },\n    {\n      \"request\": \"Check refund eligibility for damaged items\",\n      \"mappedTo\": [\n        \"check_refund_eligibility\"\n      ]\n    },\n    {\n      \"request\": \"Create a refund for damaged items up to Rs 5,000\",\n      \"mappedTo\": [\n        \"create_refund\"\n      ]\n    }\n  ],\n  \"unsupported\": [\n    {\n      \"request\": \"Send the customer an SMS\",\n      \"reason\": \"There is no tool in the catalog for sending SMS messages.\",\n      \"nearestSupported\": null,\n      \"suggestion\": \"Consider adding a tool for SMS notifications or use a manual process.\"\n    }\n  ]\n}",
+        "reasoning": "We need to map description to tools. Supported: likely list_customer_orders, get_order, check_refund_eligibility, create_refund. Also maybe add_ticket_note? SMS not in tools, so unsupported. Provide providedValues for constraints? We can include maxAmountPaise 500000 (Rs5k). Also allowedReasons includes damaged. So provide those. Build JSON."
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "queue_time": 0.165775161,
+    "prompt_tokens": 930,
+    "prompt_time": 0.080442875,
+    "completion_tokens": 332,
+    "completion_time": 0.69846753,
+    "total_tokens": 1262,
+    "total_time": 0.778910405,
+    "completion_tokens_details": {
+      "reasoning_tokens": 78
+    }
+  },
+  "usage_breakdown": null,
+  "system_fingerprint": "fp_5a93aea882",
+  "x_groq": {
+    "id": "req_01m9fr5ekxef997j7q06dxvf7x",
+    "seed": 206002136
+  },
+  "service_tier": "on_demand"
+}

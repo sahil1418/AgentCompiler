@@ -276,7 +276,23 @@ describe('GET /quota', () => {
     ]);
     const cookie = `sid=${await createSession(db, u.rows[0].id)}`;
     const get = async (limits?: QuotaLimits) => {
-      const app = await buildApp({ pool, logLevel: 'silent', ...(limits ? { quotaLimits: limits } : {}) });
+      const app = await buildApp({
+        pool,
+        logLevel: 'silent',
+        realAi: limits
+          ? {
+              provider: 'stub',
+              model: 'stub-model',
+              limits,
+              agentProvider: () => {
+                throw new Error('not used');
+              },
+              compilerModel: () => {
+                throw new Error('not used');
+              },
+            }
+          : null,
+      });
       try {
         return (
           await app.inject({ method: 'GET', url: `/api/ws/${w.ws}/quota`, headers: { cookie } })

@@ -32,4 +32,11 @@ services:
       # everyone; more = the visitor's own (fakeable) header entry.
       - key: TRUST_PROXY_HOPS
         value: "3"
-      # AI keys are optional and only added in phase 3.
+      # Real AI (phase 3, D32). Unset LLM_PROVIDER = fake mode only. Both entered by hand in the dashboard.
+      - key: LLM_PROVIDER
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      # The provider's requests per day; defaults to 100 (SPEC §12.2). Set to 1000 to use today's limit.
+      - key: GROQ_REQUESTS_PER_DAY
+        sync: false

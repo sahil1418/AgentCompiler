@@ -1,0 +1,46 @@
+{
+  "id": "chatcmpl-f29284d5-29e3-4097-8855-ca8d61d5d2f9",
+  "object": "chat.completion",
+  "created": 1796898734,
+  "model": "openai/gpt-oss-120b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "reasoning": "We need to fetch order.",
+        "tool_calls": [
+          {
+            "id": "fc_a91df168-7b3d-4ae1-8022-206792491e4b",
+            "type": "function",
+            "function": {
+              "name": "get_order",
+              "arguments": "{\"orderNumber\":\"ORD-1002\"}"
+            }
+          }
+        ]
+      },
+      "logprobs": null,
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "queue_time": 0.289546112,
+    "prompt_tokens": 212,
+    "prompt_time": 0.050642392,
+    "completion_tokens": 38,
+    "completion_time": 0.080386796,
+    "total_tokens": 250,
+    "total_time": 0.131029188,
+    "completion_tokens_details": {
+      "reasoning_tokens": 7
+    }
+  },
+  "usage_breakdown": null,
+  "system_fingerprint": "fp_96d96a151c",
+  "x_groq": {
+    "id": "req_01m9fr5fkye7db620fme9fe73z",
+    "seed": 1125685944
+  },
+  "service_tier": "on_demand"
+}
