@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, type AgentRow, type LlmMode, type Message, type Presets, type Trace } from '../http';
 import { pollWhileUnfinished, useWorkspace } from '../session';
@@ -111,6 +111,10 @@ function Conversation({ id }: { id: string }) {
     refetchInterval: (q) => pollWhileUnfinished(q.state.data?.runs[0]?.status),
   });
   const latestRun = view.data?.runs[0];
+  // A run uses up injected faults, so refresh the fault panel's count whenever the run's status changes.
+  useEffect(() => {
+    void qc.invalidateQueries({ queryKey: ['faults', ws?.id] });
+  }, [qc, ws?.id, latestRun?.status]);
   const trace = useQuery({
     queryKey: ['trace', latestRun?.id],
     queryFn: () => api.get<Trace>(`${base}/runs/${latestRun?.id}`),

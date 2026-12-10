@@ -16,6 +16,7 @@ import { registerApprovalRoutes } from './routes/approvals.js';
 import { registerCompilerRoutes } from './routes/compiler.js';
 import { registerConversationRoutes } from './routes/conversations.js';
 import { registerDemoRoutes } from './routes/demo.js';
+import { registerClientIpDebugRoute } from './routes/debug-client-ip.js';
 import { registerFaultRoutes } from './routes/faults.js';
 import { registerRunRoutes } from './routes/runs.js';
 import { registerToolRoutes } from './routes/tools.js';
@@ -103,6 +104,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     ...(opts.visitorHashSalt ? { visitorHashSalt: opts.visitorHashSalt } : {}),
   });
   registerFaultRoutes(app, db);
+  if (opts.visitorHashSalt) registerClientIpDebugRoute(app, opts.visitorHashSalt);
   registerRunRoutes(app, db, { wakeWorker });
   registerApprovalRoutes(app, db, { wakeWorker });
   await opts.register?.(app, db);

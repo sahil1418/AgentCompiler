@@ -18,6 +18,11 @@ export type DemoRouteOptions = {
   visitorHashSalt?: string;
 };
 
+/** The per-visitor key for demo limits: a salted hash, so the raw IP is never stored with a workspace. */
+export function visitorKey(salt: string, ip: string): string {
+  return createHash('sha256').update(`${salt}:${ip}`).digest('hex');
+}
+
 const switchBody = z.object({ role: z.enum(DEMO_ROLES) }).strict();
 
 /**
@@ -30,15 +35,15 @@ export function registerDemoRoutes(app: FastifyInstance, db: Db, opts: DemoRoute
 
   app.post('/api/demo', async (req, reply) => {
     if (!opts.visitorHashSalt) throw new AppError('DEMO_NOT_CONFIGURED', 'Try demo is not configured.', 503);
-    const visitorKey = createHash('sha256').update(`${opts.visitorHashSalt}:${req.ip}`).digest('hex');
-    if (!(await hitRateLimit(db, 'demo_create', visitorKey, DEMO_PER_VISITOR_PER_HOUR, 3600))) {
+    const key = visitorKey(opts.visitorHashSalt, req.ip);
+    if (!(await hitRateLimit(db, 'demo_create', key, DEMO_PER_VISITOR_PER_HOUR, 3600))) {
       throw new AppError(
         'RATE_LIMITED',
         `At most ${DEMO_PER_VISITOR_PER_HOUR} demo workspaces per hour. Please use the one you have.`,
         429,
       );
     }
-    const { workspaceId, userIds } = await createDemoWorkspace(db, visitorKey);
+    const { workspaceId, userIds } = await createDemoWorkspace(db, key);
     if (req.sessionToken) await deleteSession(db, req.sessionToken);
     const token = await createSession(db, userIds.builder);
     reply.header('set-cookie', cookie(token));
