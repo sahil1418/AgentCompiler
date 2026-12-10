@@ -187,7 +187,7 @@ Cut from the top. Phases P0–P7 (the foundation and the one complete flow) are 
 **Depends on:** P4, P5.
 **Done when:**
 - [ ] T-APR-01 to 05 and T-RUN-09 pass.
-- [ ] E2E (fake AI, HTTP): describe → compile → save → activate → ₹4,500 blender → approval by the approver → one refund → reply.
+- [ ] E2E (fake AI, HTTP): describe → compile → save → activate → ₹7,499 headphones (`refund_needs_approval` preset) → approval by the approver → one refund → reply.
 - [ ] The same flow by hand in the browser with **real AI** (with your OK), staying within quota.
 
 ---

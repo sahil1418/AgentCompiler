@@ -1,18 +1,15 @@
 import pg from 'pg';
-import { loadDotEnvIfPresent } from '../src/config/env.js';
+import { databaseUrl, describeTarget, loadScriptEnv } from '../src/config/script-env.js';
 
 /**
- * `npm run db:verify-roles`: proves on a real database (Neon) that the app role is restricted (D19).
+ * `npm run db:verify-roles` (local) or `npm run db:neon:verify-roles` (.env.neon): proves on a real database that the app role is restricted (D19).
  * Connects as app_user via DATABASE_URL and checks that it can SELECT and INSERT on privilege_probe
  * but that UPDATE and DELETE are refused with "permission denied" (SQLSTATE 42501).
  * The probe row it inserts stays; the table is append-only for the app by design.
  */
-loadDotEnvIfPresent();
-const appUrl = process.env.DATABASE_URL;
-if (!appUrl) {
-  console.error('Set DATABASE_URL (the app_user connection string) in .env first.');
-  process.exit(1);
-}
+const target = loadScriptEnv();
+const appUrl = databaseUrl('DATABASE_URL', target);
+console.log(`Target: ${describeTarget(target)}`);
 
 const client = new pg.Client({ connectionString: appUrl });
 await client.connect();

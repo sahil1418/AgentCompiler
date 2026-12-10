@@ -257,3 +257,44 @@ describe('T-POL-08 race between preview and write', () => {
     expect(r.rows[0].n).toBe(1); // only the concurrent one
   });
 });
+
+describe('D28 a DB constraint firing inside a tool is permanent', () => {
+  it('rolls back, is recorded once in a fenced transaction, audited, logged, returned to the model, never retried', async () => {
+    const w = await createWorld(client);
+    const conv = await newConversation(client, w);
+    const s = scriptedProvider([
+      toolCallsOut({ name: 'add_ticket_note', args: { note: 'Second note' } }),
+      textOut('Noted.'),
+    ]);
+    const runId = await sendCustomerMessage(client, w, conv, SMALL);
+    // A note already holds this run's step-0 idempotency key, so the tool's insert violates the unique.
+    await client.query(
+      `INSERT INTO ticket_notes (id, workspace_id, conversation_id, body, idempotency_key) VALUES (gen_random_uuid(), $1, $2, 'First note', $3)`,
+      [w.ws, conv, `tc:${runId}:0`],
+    );
+    const warnings: object[] = [];
+    await drain({ ...runtimeDeps(db, s.provider), log: { warn: (o) => warnings.push(o) } });
+
+    const tc = await client.query(
+      `SELECT status, attempts, error->>'code' AS code, id FROM tool_calls WHERE run_id = $1`,
+      [runId],
+    );
+    expect(tc.rows[0]).toMatchObject({
+      status: 'failed',
+      attempts: 1,
+      code: 'DB_ticket_notes_idempotency_key_unique',
+    });
+    const notes = await client.query(`SELECT body FROM ticket_notes WHERE conversation_id = $1`, [conv]);
+    expect(notes.rows).toEqual([{ body: 'First note' }]); // the failed insert left nothing behind
+    const audit = await client.query(
+      `SELECT action, details->>'sqlState' AS state FROM audit_log WHERE target_id = $1`,
+      [tc.rows[0].id],
+    );
+    expect(audit.rows).toEqual([{ action: 'tool_failed_permanently', state: '23505' }]);
+    expect(warnings).toEqual([
+      expect.objectContaining({ runId, toolName: 'add_ticket_note', sqlState: '23505' }),
+    ]);
+    expect(s.requests[1]!.turns.at(-1)).toMatchObject({ role: 'tool', isError: true });
+    expect(await runRow(client, runId)).toMatchObject({ status: 'succeeded', reclaim_count: 0 });
+  });
+});

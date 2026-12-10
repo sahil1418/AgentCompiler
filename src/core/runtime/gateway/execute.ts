@@ -7,6 +7,7 @@ import {
   type RunRow,
   type ToolCallRow,
 } from '../../../db/repos/runtime.js';
+import { writeAudit } from '../../../db/repos/audit.js';
 import { AppError } from '../../errors.js';
 import { PLATFORM_LIMITS } from '../../policy/platform.js';
 import type { AgentSpec } from '../../spec/schema.js';
@@ -20,7 +21,8 @@ import { preview, staticCheck, type StaticOk } from './static.js';
  * rechecks on the locked rows, then either creates an approval or runs the handler and records the
  * result. The effect and the checkpoint commit together (invariant 4), so a tool runs exactly once.
  */
-export type GatewayDeps = { db: Db; retryDelaysMs: readonly number[] };
+export type WarnLog = { warn: (obj: object, msg: string) => void };
+export type GatewayDeps = { db: Db; retryDelaysMs: readonly number[]; log?: WarnLog };
 export type RunScope = { spec: AgentSpec; run: RunRow; calls: ToolCallRow[] };
 /** continue: the next LLM step can run. stop: the run left 'running' (retry wait or approval). */
 export type ToolStep = 'continue' | 'stop';
@@ -28,7 +30,11 @@ export type ToolStep = 'continue' | 'stop';
 export const HOLDING_MESSAGE =
   'Your request needs a quick check by a member of our team. We will continue as soon as it is approved.';
 
-/** Errors worth retrying: serialization failure, deadlock, lock or statement timeout (SPEC §10.8). */
+/**
+ * Errors worth retrying (SPEC §10.8, D28): serialization failure, deadlock, lock or statement timeout.
+ * Everything else, including unique (23505), check (23514) and foreign-key (23503) violations, is
+ * permanent.
+ */
 const TRANSIENT_PG = new Set(['40001', '40P01', '55P03', '57014']);
 class TransientToolError extends AppError {
   constructor(message: string) {
@@ -143,18 +149,52 @@ export async function executeToolCall(
     if (err instanceof TransientToolError || (pgErr && TRANSIENT_PG.has(pgErr.code))) {
       return retryOrFail(deps, lease, call, checked);
     }
-    // Not retryable (a constraint fired, a bug): recorded on the tool call and shown to the model,
-    // never swallowed. A constraint firing here means the gateway missed something (invariant 5).
-    const code = pgErr
-      ? `DB_${pgErr.constraint ?? pgErr.code}`
-      : err instanceof AppError
-        ? err.code
-        : 'TOOL_ERROR';
-    return commitOutcome(db, lease, call, {
+    // Permanent (D28): unique, check and foreign-key violations, and anything else not listed as
+    // transient. The tool transaction has already rolled back in full. The failure is recorded in a
+    // separate fenced transaction, audited and logged, and returned to the model; never retried. A
+    // constraint firing here means the gateway's own recheck missed something (invariant 5).
+    return recordPermanentFailure(deps, lease, call, err);
+  }
+}
+
+async function recordPermanentFailure(
+  deps: GatewayDeps,
+  lease: Lease,
+  call: ToolCallRow,
+  err: unknown,
+): Promise<ToolStep> {
+  const pgErr = pgErrorOf(err);
+  const code = pgErr
+    ? `DB_${pgErr.constraint ?? pgErr.code}`
+    : err instanceof AppError
+      ? err.code
+      : 'TOOL_ERROR';
+  const details = {
+    runId: lease.runId,
+    toolName: call.toolName,
+    code,
+    sqlState: pgErr?.code ?? null,
+    constraint: pgErr?.constraint ?? null,
+  };
+  deps.log?.warn(details, 'tool failed permanently (not retried)');
+  await deps.db.transaction(async (tx) => {
+    await fence(tx, lease);
+    if (!(await lockCall(tx, call))) return;
+    await recordToolOutcome(tx, lease, call, {
       status: 'failed',
       error: { code, message: 'The tool failed and nothing was changed.' },
     });
-  }
+    await writeAudit(tx, {
+      workspaceId: lease.workspaceId,
+      actorType: 'system',
+      actorId: null,
+      action: 'tool_failed_permanently',
+      targetType: 'tool_call',
+      targetId: call.id,
+      details,
+    });
+  });
+  return 'continue';
 }
 
 async function commitOutcome(

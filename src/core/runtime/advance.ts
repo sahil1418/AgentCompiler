@@ -14,7 +14,7 @@ import type { LlmOutcome, LlmProvider } from '../llm/types.js';
 import { PLATFORM_LIMITS } from '../policy/platform.js';
 import { agentSpecSchema, type AgentSpec } from '../spec/schema.js';
 import type { Tx } from '../tools/types.js';
-import { executeToolCall } from './gateway/execute.js';
+import { executeToolCall, type WarnLog } from './gateway/execute.js';
 import { effectiveLimits } from './gateway/static.js';
 import { fence, LeaseLostError, type Lease } from './lease.js';
 import { buildRequest } from './request.js';
@@ -28,6 +28,8 @@ export type RuntimeDeps = {
   /** The provider fixed for the run (its llm_mode never changes). Real providers arrive in phase 3. */
   providerFor: (run: RunRow) => LlmProvider;
   retryDelaysMs: readonly number[];
+  /** Warnings worth an operator's attention, such as a DB constraint firing inside a tool (D28). */
+  log?: WarnLog;
 };
 
 export const REFUSAL_REPLY =

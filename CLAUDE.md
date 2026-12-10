@@ -88,6 +88,7 @@ npm test             # unit + integration (needs TEST_DATABASE_URL)
 npm run test:unit    # no database needed
 npm run db:migrate   # apply migrations (also runs automatically at app start)
 npm run db:create-app-role   # one-off: create the restricted app_user role
+npm run db:neon:migrate | db:neon:create-app-role | db:neon:verify-roles   # same, against Neon (.env.neon only)
 npm run db:seed      # your workspace and users (password from an env var)
 npm run typecheck
 npm run lint

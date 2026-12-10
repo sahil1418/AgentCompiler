@@ -1,22 +1,21 @@
 import pg from 'pg';
-import { loadDotEnvIfPresent } from '../src/config/env.js';
+import { databaseUrl, describeTarget, fail, loadScriptEnv } from '../src/config/script-env.js';
 
 /**
- * `npm run db:create-app-role`: one-off setup on a database (Neon or local).
+ * `npm run db:create-app-role` (local, .env) or `npm run db:neon:create-app-role` (.env.neon):
+ * one-off setup on a database.
  * Creates the restricted `app_user` role, or updates its password if it exists,
  * then applies the app grants (SPEC §16.7, D19).
  *
- * Reads from .env: DATABASE_URL_MIGRATIONS (owner role, direct endpoint) and APP_USER_PASSWORD.
+ * Reads DATABASE_URL_MIGRATIONS (owner role, direct endpoint) and APP_USER_PASSWORD.
  * Neon requires a strong password (about 60 bits of entropy). Generate one with:
  *   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
  */
-loadDotEnvIfPresent();
-const ownerUrl = process.env.DATABASE_URL_MIGRATIONS;
+const target = loadScriptEnv();
+const ownerUrl = databaseUrl('DATABASE_URL_MIGRATIONS', target);
 const password = process.env.APP_USER_PASSWORD;
-if (!ownerUrl || !password) {
-  console.error('Set DATABASE_URL_MIGRATIONS and APP_USER_PASSWORD in .env first.');
-  process.exit(1);
-}
+if (!password) fail(`Set APP_USER_PASSWORD in ${target === 'neon' ? '.env.neon' : '.env'} first.`);
+console.log(`Target: ${describeTarget(target)}`);
 
 const client = new pg.Client({ connectionString: ownerUrl });
 await client.connect();

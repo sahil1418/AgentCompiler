@@ -23,7 +23,7 @@ let worker: Worker | null = null;
 let acquired = 0; // connections checked out of the worker's pool = queries issued by the worker
 
 const text = (key: string) => CUSTOMER_PRESETS.find((p) => p.key === key)!.text;
-const silent = { info: () => undefined, error: () => undefined };
+const silent = { info: () => undefined, error: () => undefined, warn: () => undefined };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function start(): Worker {

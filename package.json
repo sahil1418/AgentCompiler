@@ -21,6 +21,9 @@
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "db:create-app-role": "tsx scripts/create-app-role.ts",
     "db:verify-roles": "tsx scripts/verify-roles.ts",
+    "db:neon:migrate": "tsx src/db/migrate-cli.ts --target=neon",
+    "db:neon:create-app-role": "tsx scripts/create-app-role.ts --target=neon",
+    "db:neon:verify-roles": "tsx scripts/verify-roles.ts --target=neon",
     "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {

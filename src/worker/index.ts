@@ -7,6 +7,7 @@ import { cleanupExpiredWorkspaces, expireOverdueApprovals, msUntilNextEvent } fr
 type Log = {
   info: (obj: object | string, msg?: string) => void;
   error: (obj: object | string, msg?: string) => void;
+  warn: (obj: object, msg: string) => void;
 };
 
 export type WorkerOptions = RuntimeDeps & {

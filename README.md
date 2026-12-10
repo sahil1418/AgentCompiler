@@ -101,6 +101,7 @@ The app opens at http://localhost:5173 (the API is on port 3000).
 | `npm run db:create-app-role` | Create the restricted `app_user` role on a database |
 | `npm run db:seed` | Create your standard workspace, your two users and the support data (idempotent) |
 | `npm run db:verify-roles` | Prove `app_user` can't update or delete append-only rows |
+| `npm run db:neon:migrate` · `db:neon:create-app-role` · `db:neon:verify-roles` | The same three, against Neon, reading only `.env.neon` |
 | `npm run db:generate` | Write a new migration from schema changes |
 
 ## Deploying (Render Free + Neon Free)
@@ -108,21 +109,22 @@ The app opens at http://localhost:5173 (the API is on port 3000).
 ### Neon
 1. Create a project with **Postgres 17**, in the same region you'll pick on Render (for example Singapore).
 2. In the project's compute settings, if the free plan allows it, set the size to **0.25 CU minimum and maximum**. That protects the 100 compute-hours a month.
-3. Copy the **direct** connection string for `neondb_owner` (*Connect* dialog, with connection pooling **off**). Put it in your local `.env` as `DATABASE_URL_MIGRATIONS`.
-4. Choose a strong `APP_USER_PASSWORD` (the command above generates one), put it in `.env`, then run:
+3. Copy `.env.neon.example` to `.env.neon` (git-ignored; your local `.env` is never read by the Neon commands). Fill it in:
+   - `DATABASE_URL_MIGRATIONS`: the **direct** connection string for `neondb_owner` (*Connect* dialog, connection pooling **off**, so the host has no `-pooler`).
+   - `APP_USER_PASSWORD`: generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+   - `DATABASE_URL`: the same string with the user changed to `app_user` and that password.
+4. Apply the migrations, create the restricted role, and check its restrictions. These commands read only `.env.neon` and refuse any host that isn't a Neon direct endpoint:
 
 ```powershell
-npm run db:migrate
+npm run db:neon:migrate
 ```
 
 ```powershell
-npm run db:create-app-role
+npm run db:neon:create-app-role
 ```
 
-5. Build the app's connection string: the same direct host, with user `app_user` and that password. Put it in `.env` as `DATABASE_URL`, then check the role restrictions:
-
 ```powershell
-npm run db:verify-roles
+npm run db:neon:verify-roles
 ```
 
 ### Render
