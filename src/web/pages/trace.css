@@ -1,0 +1,199 @@
+/* The run trace: a tall timeline on a fixed grid (offset · rail · body). The trace's only motion is
+   the rail growing as each recorded step arrives while the run is live. */
+.trace-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.trace-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  font-size: var(--size-sm);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--rule);
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-2);
+  background: var(--panel);
+  border: var(--rule);
+  border-radius: var(--radius-panel);
+}
+.tl-row {
+  display: grid;
+  grid-template-columns: 5.25rem 1.5rem minmax(0, 1fr);
+  column-gap: var(--space-2);
+  padding-right: var(--space-4);
+}
+.tl-time {
+  text-align: right;
+  font-size: var(--size-sm);
+  color: var(--graphite-2);
+  padding-top: 0.125rem;
+}
+.tl-rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.tl-rail::before {
+  /* The rail: one continuous hairline through every row. */
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--hairline-strong);
+}
+.tl-row:first-child .tl-rail::before {
+  top: 0.6rem;
+}
+.tl-row:last-child .tl-rail::before {
+  bottom: auto;
+  height: 0.6rem;
+}
+.tl-marker {
+  position: relative;
+  margin-top: 0.375rem;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--graphite-2);
+  box-sizing: border-box;
+}
+.tone-executed .tl-marker {
+  border-color: var(--executed);
+  background: var(--executed);
+}
+.tone-awaiting .tl-marker {
+  border-color: var(--awaiting);
+  background: var(--panel);
+}
+.tone-blocked .tl-marker {
+  border-color: var(--blocked);
+  background: var(--blocked);
+}
+.tone-retry .tl-marker {
+  border-color: var(--retry);
+  background: var(--retry);
+}
+.tl-body {
+  padding-bottom: var(--space-4);
+  min-width: 0;
+}
+.tl-sentence {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.tl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  margin-top: var(--space-1);
+  font-size: var(--size-xs);
+  color: var(--graphite-2);
+}
+.tl-retry {
+  color: var(--retry);
+  font-weight: 600;
+}
+.tl-denial {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--blocked);
+  border-left-width: 3px;
+  border-radius: var(--radius-control);
+  color: var(--blocked);
+}
+
+/* Money events: stamped blocks with a status-coloured border and the amount in large tabular figures. */
+.stamp {
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline-strong);
+  border-left-width: 4px;
+  border-radius: var(--radius-control);
+  max-width: 30rem;
+}
+.stamp.tone-executed {
+  border-color: var(--executed);
+}
+.stamp.tone-awaiting {
+  border-color: var(--awaiting);
+}
+.stamp.tone-blocked {
+  border-color: var(--blocked);
+}
+.stamp-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+.stamp-title {
+  font-weight: 650;
+}
+.tone-executed .stamp-title {
+  color: var(--executed);
+}
+.tone-awaiting .stamp-title {
+  color: var(--awaiting);
+}
+.tone-blocked .stamp-title {
+  color: var(--blocked);
+}
+.stamp-computed {
+  font-size: var(--size-xs);
+  color: var(--graphite-2);
+}
+.stamp-amount {
+  font-size: var(--size-num);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin: var(--space-1) 0;
+}
+.stamp-detail {
+  font-size: var(--size-sm);
+  color: var(--graphite-2);
+}
+
+/* The collapsible inspector holds the raw records: arguments, policy, result, model response. */
+.inspector summary {
+  cursor: pointer;
+  color: var(--graphite);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline-strong);
+  text-underline-offset: 0.2em;
+}
+.inspector[open] {
+  flex-basis: 100%;
+}
+
+/* Live: the newest row's rail segment grows in as its record arrives. */
+@keyframes rail-fill {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.timeline.live .tl-row:last-child .tl-rail::before {
+  transform-origin: top;
+  animation: rail-fill 600ms ease-out;
+}
+.timeline.live .tl-row:last-child .tl-rail::after {
+  /* An open end below the newest step while the run is still going. */
+  content: '';
+  position: absolute;
+  top: 0.6rem;
+  height: 1.5rem;
+  width: 1px;
+  background: repeating-linear-gradient(to bottom, var(--hairline-strong) 0 3px, transparent 3px 6px);
+}

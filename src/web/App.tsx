@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
+import { HeaderInstrument } from './Instrument';
 import { api, ApiError } from './http';
 import { useMe, useWorkspace } from './session';
 
@@ -20,7 +21,7 @@ export function Layout() {
   return (
     <div className="app">
       <header className="top">
-        <strong>AgentCompiler</strong>
+        <span className="brand">AgentCompiler</span>
         {me.data && ws && (
           <nav>
             <NavLink to="/" end>
@@ -31,6 +32,7 @@ export function Layout() {
           </nav>
         )}
         <span className="spacer" />
+        {me.data && ws && <HeaderInstrument />}
         {me.data && (
           <span className="who">
             {me.data.isDemo && ws ? (
@@ -48,7 +50,7 @@ export function Layout() {
       </header>
       <main>
         {me.isPending ? (
-          <p>Loading… (the free host can take about a minute to wake up)</p>
+          <p className="placeholder">Loading…</p>
         ) : me.isError ? (
           <p className="error">Could not reach the server: {me.error.message}</p>
         ) : me.data ? (
@@ -64,10 +66,7 @@ export function Layout() {
           <SignIn />
         )}
       </main>
-      <footer>
-        Runs on free hosting (Render and Neon free tiers). If you ever see Render&apos;s &quot;service is
-        currently unavailable&quot; page, the instance failed to wake: please tell the owner.
-      </footer>
+      <footer>Runs on free hosting tiers (Render, Neon, Groq); brief interruptions are possible.</footer>
     </div>
   );
 }
@@ -85,39 +84,73 @@ function SignIn() {
     login.mutate();
   };
   return (
-    <section className="stack narrow">
-      <div className="card stack">
-        <h1>Try the demo</h1>
+    <section className="landing">
+      <div className="stack">
+        <h1>A flight recorder for AI agents</h1>
+        <p className="lede">
+          Describe a customer-support agent in plain English. AgentCompiler compiles it into a validated,
+          versioned spec, runs it under policy the backend enforces, and records every model decision, tool
+          call, approval and refund.
+        </p>
         <p className="muted">
-          No sign-up: you get a private demo workspace for 24 hours, with sample orders, an active refund
-          agent, and three demo users (builder, approver, admin) you can switch between.
+          The demo gives you a private workspace for 24 hours, with sample orders, an active refund agent and
+          three users (builder, approver, admin). No sign-up.
         </p>
         <TryDemo />
+        <details className="card">
+          <summary>Sign in with an account</summary>
+          <form onSubmit={submit} className="stack">
+            <label>
+              Email
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </label>
+            <label>
+              Password
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </label>
+            <div>
+              <button type="submit" disabled={login.isPending}>
+                {login.isPending ? 'Signing in…' : 'Sign in'}
+              </button>
+            </div>
+            {login.error && (
+              <p className="error">
+                {login.error instanceof ApiError ? login.error.message : 'Could not sign in.'}
+              </p>
+            )}
+          </form>
+        </details>
       </div>
-      <div className="card">
-        <h1>Sign in</h1>
-        <p className="muted">
-          Describe an agent in plain English, compile it into a validated spec, and run it with approvals and
-          full traces.
-        </p>
-        <form onSubmit={submit} className="stack">
-          <label>
-            Email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </label>
-          <label>
-            Password
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </label>
-          <button type="submit" disabled={login.isPending}>
-            {login.isPending ? 'Signing in…' : 'Sign in'}
-          </button>
-          {login.error && (
-            <p className="error">
-              {login.error instanceof ApiError ? login.error.message : 'Could not sign in.'}
-            </p>
-          )}
-        </form>
+      <div className="card stack">
+        <h2>What to try</h2>
+        <ol className="steps-list">
+          <li>
+            <strong>Try demo.</strong> You start as the builder.
+          </li>
+          <li>
+            <strong>Send a preset.</strong> In the test console, start a conversation and send “Faulty
+            headphones”.
+          </li>
+          <li>
+            <strong>Approve as the approver.</strong> The ₹7,499 refund waits for a different user; switch to
+            Demo Approver and decide it.
+          </li>
+          <li>
+            <strong>Inspect the trace.</strong> Each step shows the model’s decision, the tool result, the
+            policy check and the approval, with recorded times.
+          </li>
+          <li>
+            <strong>Try fault injection.</strong> Make the next refund call fail and watch the retry.
+          </li>
+          <li>
+            <strong>Compile an agent.</strong> Describe one in English and review the spec it produces.
+          </li>
+        </ol>
       </div>
     </section>
   );
@@ -164,7 +197,7 @@ function DemoSwitcher({ current }: { current: string }) {
   });
   return (
     <label className="inline">
-      <span className="badge">DEMO</span> Acting as
+      Demo · acting as
       <select value={current} onChange={(e) => sw.mutate(e.target.value)} disabled={sw.isPending}>
         {Object.entries(DEMO_ROLE_NAMES).map(([role, name]) => (
           <option key={role} value={role}>

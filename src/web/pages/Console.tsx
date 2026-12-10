@@ -5,7 +5,7 @@ import { api, type AgentRow, type LlmMode, type Message, type Presets, type Trac
 import { pollWhileUnfinished, useWorkspace } from '../session';
 import { FaultPanel } from './FaultPanel';
 import { RealAiOption } from './RealAiOption';
-import { ModeBadge, StatusBadge, TraceView } from './Trace';
+import { TraceView } from './Trace';
 
 type ConversationView = {
   conversation: { id: string; agentId: string; llmMode: LlmMode; customerId: string };
@@ -82,8 +82,8 @@ function StartConversation() {
         <fieldset>
           <legend>AI mode (fixed for the whole conversation)</legend>
           <label className="inline">
-            <input type="radio" checked={mode === 'fake'} onChange={() => setMode('fake')} />{' '}
-            <span className="badge fake">FAKE AI</span> preset messages only
+            <input type="radio" checked={mode === 'fake'} onChange={() => setMode('fake')} /> Fake AI,
+            scripted: preset messages only, no quota used
           </label>
           <RealAiOption
             workspaceId={ws?.id}
@@ -154,34 +154,47 @@ function Conversation({ id }: { id: string }) {
       <div className="chat stack">
         <div className="row">
           <h1>Conversation</h1>
-          <ModeBadge mode={conversation.llmMode} />
           <span className="spacer" />
-          <Link to="/console">New conversation</Link>
+          <Link to="/console">Start a new conversation</Link>
         </div>
         <div className="messages">
-          {messages.length === 0 && <p className="muted">Send a message as the customer.</p>}
+          {messages.length === 0 && <p className="placeholder">No messages yet. Send one as the customer.</p>}
           {messages.map((m) => (
             <div key={m.id} className={`msg ${m.role}`}>
-              <span className="muted">{m.role}</span>
+              <span className="who-said">
+                {m.role === 'customer' ? 'Customer' : m.role === 'agent' ? 'Agent' : 'System'}
+              </span>
               <div>{m.content}</div>
             </div>
           ))}
         </div>
         {conversation.llmMode === 'fake' ? (
           <div className="stack">
-            <span className="muted">Fake AI answers these preset messages only:</span>
-            {presets.data?.customerMessages.map((p) => (
-              <button
-                key={p.key}
-                className="preset-button"
-                disabled={busy || send.isPending}
-                onClick={() => send.mutate(p.text)}
-              >
-                <strong>{p.label}</strong>
-                <br />
-                {p.text}
-              </button>
-            ))}
+            <h3>Send a preset message</h3>
+            <ul className="presets">
+              {presets.data?.customerMessages.map((p) => (
+                <li key={p.key}>
+                  <button
+                    disabled={busy || send.isPending}
+                    onClick={() => send.mutate(p.text)}
+                    title={`${p.text}\nExpect: ${p.expect}`}
+                  >
+                    <span>
+                      <span className="label">{p.label}</span>
+                      <span className="text">{p.text}</span>
+                    </span>
+                    <span className="send">Send</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {busy && (
+              <p className="muted">
+                {latestRun?.status === 'waiting_approval'
+                  ? 'Presets are paused until the approval is decided.'
+                  : 'The agent is working on the last message.'}
+              </p>
+            )}
           </div>
         ) : (
           <form onSubmit={submit} className="row">
@@ -200,18 +213,59 @@ function Conversation({ id }: { id: string }) {
       </div>
       <div className="stack">
         <div className="row">
-          <h2>Live trace</h2>
-          {latestRun && <StatusBadge status={latestRun.status} />}
+          <h2>Trace of the latest run</h2>
           <span className="spacer" />
-          {latestRun && <Link to={`/runs/${latestRun.id}`}>Run detail</Link>}
+          {latestRun && <Link to={`/runs/${latestRun.id}`}>Open run detail</Link>}
         </div>
-        {latestRun?.status === 'waiting_approval' && (
-          <p className="card warn">
-            Waiting for an approver. A different user with the approver role decides it.
+        {latestRun?.status === 'waiting_approval' && <ApprovalBanner trace={trace.data} />}
+        {trace.data ? (
+          <TraceView trace={trace.data} />
+        ) : (
+          <p className="placeholder">
+            {latestRun ? 'Loading the trace…' : 'No run yet. Send a message to start one.'}
           </p>
         )}
-        {trace.data ? <TraceView trace={trace.data} /> : <p className="muted">No run yet.</p>}
       </div>
     </section>
+  );
+}
+
+/**
+ * One banner for the run that waits on a person. In a demo workspace it offers the existing demo switch
+ * to the approver user; the backend still decides who may approve (the run's starter never can).
+ */
+function ApprovalBanner({ trace }: { trace: Trace | undefined }) {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const pending = trace?.approvals.find((a) => a.status === 'pending');
+  const isApprover = ws?.roles.includes('approver') ?? false;
+  const toApprover = useMutation({
+    mutationFn: () => api.post('/api/demo/switch', { role: 'approver' }),
+    onSuccess: () => {
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+      void qc.invalidateQueries({ queryKey: ['me'] });
+      void navigate(pending ? `/approvals/${pending.id}` : '/approvals');
+    },
+  });
+  return (
+    <div className="banner" role="status">
+      <span>
+        <strong>Waiting for approval.</strong> {pending?.summary ?? 'An approver must decide this refund.'}
+      </span>
+      <span className="spacer" />
+      {isApprover && pending ? (
+        <Link className="button" to={`/approvals/${pending.id}`}>
+          Review this approval
+        </Link>
+      ) : ws?.kind === 'demo' ? (
+        <button className="amber" onClick={() => toApprover.mutate()} disabled={toApprover.isPending}>
+          {toApprover.isPending ? 'Switching…' : 'Switch to Demo Approver to review'}
+        </button>
+      ) : (
+        <span className="muted">A user with the approver role decides it.</span>
+      )}
+      {toApprover.error && <p className="error">{toApprover.error.message}</p>}
+    </div>
   );
 }

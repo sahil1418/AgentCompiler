@@ -69,8 +69,8 @@ function Describe() {
         <fieldset>
           <legend>AI mode (fixed for this compile)</legend>
           <label className="inline">
-            <input type="radio" checked={mode === 'fake'} onChange={() => setMode('fake')} />{' '}
-            <span className="badge fake">FAKE AI</span> scripted answers to preset descriptions, no quota used
+            <input type="radio" checked={mode === 'fake'} onChange={() => setMode('fake')} /> Fake AI,
+            scripted: preset descriptions only, no quota used
           </label>
           <RealAiOption
             workspaceId={ws?.id}

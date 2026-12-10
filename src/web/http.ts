@@ -114,10 +114,14 @@ export type Step = {
   inputTokens: number | null;
   outputTokens: number | null;
   error: unknown;
+  /** Recorded by the worker (database time). */
+  startedAt: string;
+  finishedAt: string | null;
 };
 export type ToolCall = {
   id: string;
   stepIndex: number;
+  callIndex: number;
   toolName: string;
   args: unknown;
   status: string;
@@ -129,6 +133,7 @@ export type ToolCall = {
 export type Approval = {
   id: string;
   runId: string;
+  toolCallId: string;
   status: string;
   summary: string;
   amountPaise: number | null;

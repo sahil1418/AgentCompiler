@@ -1,0 +1,76 @@
+/*
+ * Design tokens: the only place colours, type and shape are defined.
+ * Fonts are self-hosted (SIL OFL 1.1, licences beside them in ./fonts), latin + latin-ext subsets from
+ * the Google Fonts distribution. latin-ext carries ₹ (U+20B9). font-display: block avoids a visible
+ * swap from a fallback face; the files are small (21–47 KB).
+ */
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: block;
+  src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: block;
+  src: url('./fonts/schibsted-grotesk-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  src: url('./fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Surfaces and ink */
+  --porcelain: #f2f3ef;
+  --panel: #ffffff;
+  --graphite: #1e2328;
+  --graphite-2: #5b6168;
+  --hairline: #d5d8d2;
+  --hairline-strong: #b9bdb6;
+
+  /* One brand colour: active navigation, the primary button, the compile pipeline. */
+  --ultramarine: #2c3ec9;
+
+  /* Status colours, only for their meaning. */
+  --executed: #1e7b4f;
+  --awaiting: #b5650b;
+  --blocked: #b3261e;
+  --retry: #6b45c2;
+
+  /* Type */
+  --font-sans: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --size-xs: 0.75rem;
+  --size-sm: 0.8125rem;
+  --size-md: 0.9375rem;
+  --size-lg: 1.125rem;
+  --size-xl: 1.5rem;
+  --size-num: 1.625rem;
+
+  /* Space and shape */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius-control: 2px;
+  --radius-panel: 6px;
+  --rule: 1px solid var(--hairline);
+}

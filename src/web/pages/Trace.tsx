@@ -1,100 +1,116 @@
-import { inr, type LlmMode, type Trace } from '../http';
+import { inr, UNFINISHED, type LlmMode, type Trace } from '../http';
+import { buildRows, formatOffset, type Row } from './trace-rows';
+import './trace.css';
 
-/** FAKE AI is labelled wherever it applies (SPEC §12.5). */
-export function ModeBadge({ mode }: { mode: LlmMode | null }) {
-  if (mode === 'fake') return <span className="badge fake">FAKE AI</span>;
-  if (mode === 'real') return <span className="badge real">REAL AI</span>;
+/** The mode that drove the model, as an instrument label. FAKE AI is labelled wherever it applies (§12.5). */
+export function ModeBadge({ mode, provider }: { mode: LlmMode | null; provider?: string | null }) {
+  if (mode === 'fake')
+    return (
+      <span className="instrument fake" title="Fake AI: scripted model answers; everything else is real">
+        <span className="dot" /> Fake AI · scripted
+      </span>
+    );
+  if (mode === 'real')
+    return (
+      <span className="instrument">
+        <span className="dot" /> Real AI{provider ? ` · ${providerName(provider)}` : ''}
+      </span>
+    );
   return null;
 }
 
+export function providerName(provider: string): string {
+  return provider === 'groq' ? 'Groq' : provider === 'gemini' ? 'Gemini' : provider;
+}
+
+const STATUS_TEXT: Record<string, string> = {
+  waiting_approval: 'Waiting for approval',
+  needs_answers: 'Needs answers',
+  needs_review: 'Needs review',
+  nothing_supported: 'Nothing supported',
+};
+
 export function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge st-${status}`}>{status.replace('_', ' ')}</span>;
+  const text = STATUS_TEXT[status] ?? status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' ');
+  return <span className={`badge st-${status}`}>{text}</span>;
 }
 
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
-/** What the model did in one step, in a line: its tool calls, its reply, or why it stopped. */
-function stepSummary(normalized: unknown): string {
-  const n = normalized as { outcome?: string; text?: string; toolCalls?: { name: string }[] } | null;
-  if (!n) return '';
-  if (n.toolCalls?.length) return `calls ${n.toolCalls.map((c) => c.name).join(', ')}`;
-  if (n.text) return `“${n.text}”`;
-  return n.outcome ?? '';
+function TraceRow({ row }: { row: Row }) {
+  return (
+    <li className={`tl-row tone-${row.tone}`}>
+      <span className="tl-time num">{formatOffset(row.offsetMs)}</span>
+      <span className="tl-rail" aria-hidden="true">
+        <span className="tl-marker" />
+      </span>
+      <div className="tl-body">
+        <p className="tl-sentence">{row.sentence}</p>
+        {row.denial && (
+          <p className="tl-denial">
+            <strong>Blocked by policy.</strong> {row.denial}
+          </p>
+        )}
+        {row.stamp && (
+          <div className={`stamp tone-${row.stamp.tone}`}>
+            <div className="stamp-head">
+              <span className="stamp-title">{row.stamp.title}</span>
+              {row.stamp.amountPaise !== null && <span className="stamp-computed">computed by code</span>}
+            </div>
+            {row.stamp.amountPaise !== null && (
+              <div className="stamp-amount num">{inr(row.stamp.amountPaise)}</div>
+            )}
+            {row.stamp.detail && <div className="stamp-detail">{row.stamp.detail}</div>}
+            {row.stamp.decision && <div className="stamp-detail">{row.stamp.decision}</div>}
+          </div>
+        )}
+        <div className="tl-meta">
+          {row.attempts !== null && <span className="tl-retry num">{row.attempts} attempts</span>}
+          {row.skipped.length > 0 && (
+            <span>Also proposed {row.skipped.join(', ')}: skipped (one tool per step)</span>
+          )}
+          {row.tokens && <span className="num">{row.tokens}</span>}
+          {Object.keys(row.inspect).length > 0 && (
+            <details className="inspector">
+              <summary>Inspect</summary>
+              <pre>{json(row.inspect)}</pre>
+            </details>
+          )}
+        </div>
+      </div>
+    </li>
+  );
 }
 
-/** Screen 6 body: every model step, tool call, policy decision and approval of one run (SPEC §4.2 step 6). */
+/** The flight recorder: every model decision, tool call, policy decision and approval of one run. */
 export function TraceView({ trace }: { trace: Trace }) {
-  const { run, steps, toolCalls, approvals } = trace;
+  const { run } = trace;
+  const rows = buildRows(trace);
+  const live = UNFINISHED.includes(run.status);
+  const tokens =
+    run.llmMode === 'fake'
+      ? 'scripted'
+      : `${run.inputTokens.toLocaleString('en-IN')} + ${run.outputTokens.toLocaleString('en-IN')} tokens`;
   return (
-    <div className="stack">
-      <div className="row">
+    <div className="trace-view">
+      <div className="trace-summary">
         <StatusBadge status={run.status} />
-        <ModeBadge mode={run.llmMode} />
-        {run.outcome && <span>outcome: {run.outcome}</span>}
-        {run.failureReason && <span className="error">failure: {run.failureReason}</span>}
-        <span className="muted">
-          {run.stepCount} steps · {run.toolCallCount} tool calls · {run.inputTokens}+{run.outputTokens} tokens
-          {run.reclaimCount > 0 ? ` · reclaimed ${run.reclaimCount}×` : ''}
+        {run.outcome && <span>Outcome: {run.outcome.replace(/_/g, ' ')}</span>}
+        {run.failureReason && <span className="error">Failure: {run.failureReason}</span>}
+        <span className="muted num">
+          {run.stepCount} steps · {run.toolCallCount} tool calls · {tokens}
+          {run.reclaimCount > 0 ? ` · taken over after a restart ${run.reclaimCount}×` : ''}
         </span>
       </div>
-
-      {approvals.map((a) => (
-        <div key={a.id} className={`card ${a.status === 'pending' ? 'warn' : ''}`}>
-          <strong>Approval {a.status}</strong>: {a.summary}
-          {a.amountPaise !== null && <> · {inr(a.amountPaise)}</>}
-          {a.note && <> · note: {a.note}</>}
-        </div>
-      ))}
-
-      <table className="trace">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Step</th>
-            <th>Detail</th>
-          </tr>
-        </thead>
-        <tbody>
-          {steps.map((s) => {
-            const calls = toolCalls.filter((c) => c.stepIndex === s.stepIndex);
-            return (
-              <tr key={s.id}>
-                <td>{s.stepIndex}</td>
-                <td>
-                  {s.kind} <StatusBadge status={s.status} />
-                  {s.inputTokens !== null && (
-                    <div className="muted">
-                      {s.inputTokens}+{s.outputTokens ?? 0} tokens
-                    </div>
-                  )}
-                </td>
-                <td>
-                  {s.kind === 'llm' && <div>{stepSummary(s.llmNormalized)}</div>}
-                  {calls.map((c) => (
-                    <div key={c.id} className="call">
-                      <code>{c.toolName}</code> <StatusBadge status={c.status} />
-                      {c.attempts > 1 && <span className="muted"> {c.attempts} attempts</span>}
-                      <details>
-                        <summary>arguments, policy, result</summary>
-                        <pre>
-                          {json({ args: c.args, policy: c.policyDecision, result: c.result, error: c.error })}
-                        </pre>
-                      </details>
-                    </div>
-                  ))}
-                  {s.error !== null && s.error !== undefined && <pre className="error">{json(s.error)}</pre>}
-                  {s.llmRawResponse !== null && s.llmRawResponse !== undefined && (
-                    <details>
-                      <summary>raw model response</summary>
-                      <pre>{json(s.llmRawResponse)}</pre>
-                    </details>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {rows.length === 0 ? (
+        <p className="placeholder">{live ? 'Waiting for the first step…' : 'No steps were recorded.'}</p>
+      ) : (
+        <ol className={`timeline${live ? ' live' : ''}`}>
+          {rows.map((r) => (
+            <TraceRow key={r.key} row={r} />
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
