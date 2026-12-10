@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { api, inr, type CompileResult } from '../http';
 import { useWorkspace } from '../session';
 import { CompilePipeline, type Saved } from './CompilePipeline';
+import { Working } from '../Working';
 import { ModeBadge } from './Trace';
 
 const STATUS_TEXT: Record<CompileResult['status'], string> = {
@@ -137,7 +138,7 @@ export function CompileReview({ result }: { result: CompileResult }) {
           ))}
           <div>
             <button type="submit" disabled={!allAnswered || answer.isPending}>
-              {answer.isPending ? 'Sending…' : 'Send answers'}
+              <Working busy={answer.isPending} idle="Send answers" working="Sending…" />
             </button>
           </div>
           {answer.error && <p className="error">{answer.error.message}</p>}
@@ -189,7 +190,7 @@ export function CompileReview({ result }: { result: CompileResult }) {
           )}
           <div>
             <button onClick={() => save.mutate()} disabled={!canSave || save.isPending}>
-              {save.isPending ? 'Saving…' : 'Save as new version'}
+              <Working busy={save.isPending} idle="Save as new version" working="Saving…" />
             </button>
           </div>
           {result.validation?.ok === false && <p className="error">Fix the validation errors first.</p>}

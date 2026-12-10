@@ -5,6 +5,7 @@ import { api, type AgentRow, type LlmMode, type Message, type Presets, type Trac
 import { pollWhileUnfinished, useWorkspace } from '../session';
 import { FaultPanel } from './FaultPanel';
 import { RealAiOption } from './RealAiOption';
+import { Working } from '../Working';
 import { TraceView } from './Trace';
 
 type ConversationView = {
@@ -183,7 +184,13 @@ function Conversation({ id }: { id: string }) {
                       <span className="label">{p.label}</span>
                       <span className="text">{p.text}</span>
                     </span>
-                    <span className="send">Send</span>
+                    <span className="send">
+                      <Working
+                        busy={send.isPending && send.variables === p.text}
+                        idle="Send"
+                        working="Sending…"
+                      />
+                    </span>
                   </button>
                 </li>
               ))}
@@ -197,7 +204,7 @@ function Conversation({ id }: { id: string }) {
               placeholder="Message as the customer"
             />
             <button type="submit" disabled={busy || !text.trim() || send.isPending}>
-              Send
+              <Working busy={send.isPending} idle="Send" working="Sending…" />
             </button>
           </form>
         )}
@@ -220,7 +227,7 @@ function Conversation({ id }: { id: string }) {
         </div>
         {latestRun?.status === 'waiting_approval' && <ApprovalBanner trace={trace.data} />}
         {trace.data ? (
-          <TraceView trace={trace.data} />
+          <TraceView trace={trace.data} startedHere={trace.data.run.id === send.data?.runId} />
         ) : (
           <p className="placeholder">
             {latestRun ? 'Loading the trace…' : 'No run yet. Send a message to start one.'}
@@ -261,7 +268,11 @@ function ApprovalBanner({ trace }: { trace: Trace | undefined }) {
         </Link>
       ) : ws?.kind === 'demo' ? (
         <button className="amber" onClick={() => toApprover.mutate()} disabled={toApprover.isPending}>
-          {toApprover.isPending ? 'Switching…' : 'Switch to Demo Approver to review'}
+          <Working
+            busy={toApprover.isPending}
+            idle="Switch to Demo Approver to review"
+            working="Switching…"
+          />
         </button>
       ) : (
         <span className="muted">A user with the approver role decides it.</span>

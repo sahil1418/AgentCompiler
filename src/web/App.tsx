@@ -4,6 +4,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { HeaderInstrument } from './Instrument';
 import { WhatToTry } from './pages/StartHere';
 import { api, ApiError } from './http';
+import { Working } from './Working';
 import { useMe, useWorkspace } from './session';
 
 /** App frame: header (user, workspace, navigation), the current screen, and the free-hosting note. */
@@ -112,7 +113,7 @@ function SignIn() {
             </label>
             <div>
               <button type="submit" disabled={login.isPending}>
-                {login.isPending ? 'Signing in…' : 'Sign in'}
+                <Working busy={login.isPending} idle="Sign in" working="Signing in…" />
               </button>
             </div>
             {login.error && (
@@ -141,7 +142,7 @@ function TryDemo() {
     <div className="stack">
       <div>
         <button onClick={() => start.mutate()} disabled={start.isPending}>
-          {start.isPending ? 'Creating your demo workspace…' : 'Try demo'}
+          <Working busy={start.isPending} idle="Try demo" working="Creating your demo workspace…" />
         </button>
       </div>
       {start.error && <p className="error">{start.error.message}</p>}

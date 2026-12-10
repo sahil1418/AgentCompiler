@@ -1,4 +1,5 @@
 import { inr, UNFINISHED, type LlmMode, type Trace } from '../http';
+import { attemptKey, rowKey, stampKey, useArrivals } from './arrivals';
 import { buildRows, formatOffset, type Row, type Stamp } from './trace-rows';
 import './trace.css';
 
@@ -39,9 +40,9 @@ export function StatusBadge({ status }: { status: string }) {
  * A money event as a stamped block: status-coloured border, the amount in large tabular figures, and
  * "computed by code" only when the backend recorded the amount (refunds are never AI-supplied).
  */
-export function MoneyStamp({ stamp }: { stamp: Stamp }) {
+export function MoneyStamp({ stamp, printed = false }: { stamp: Stamp; printed?: boolean }) {
   return (
-    <div className={`stamp tone-${stamp.tone}`}>
+    <div className={`stamp tone-${stamp.tone}${printed ? ' is-printed' : ''}`}>
       <div className="stamp-head">
         <span className="stamp-title">{stamp.title}</span>
         {stamp.amountPaise !== null && <span className="stamp-computed">computed by code</span>}
@@ -60,9 +61,9 @@ export function modelLabel(run: { llmMode: LlmMode; provider: string; model: str
 
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
-function TraceRow({ row }: { row: Row }) {
+function TraceRow({ row, fresh }: { row: Row; fresh: Set<string> }) {
   return (
-    <li className={`tl-row tone-${row.tone}`}>
+    <li className={`tl-row tone-${row.tone}${fresh.has(rowKey(row.key)) ? ' is-new' : ''}`}>
       <span className="tl-time num">{formatOffset(row.offsetMs)}</span>
       <span className="tl-rail" aria-hidden="true">
         <span className="tl-marker" />
@@ -77,14 +78,17 @@ function TraceRow({ row }: { row: Row }) {
         {row.attemptLines.length > 0 && (
           <ol className="tl-attempts">
             {row.attemptLines.map((l, i) => (
-              <li key={i} className={`tone-${l.tone}`}>
+              <li
+                key={i}
+                className={`tone-${l.tone}${fresh.has(attemptKey(row.key, i, l.text)) ? ' is-new' : ''}`}
+              >
                 <span className="num">{formatOffset(l.offsetMs)}</span>
                 <span>{l.text}</span>
               </li>
             ))}
           </ol>
         )}
-        {row.stamp && <MoneyStamp stamp={row.stamp} />}
+        {row.stamp && <MoneyStamp stamp={row.stamp} printed={fresh.has(stampKey(row.key))} />}
         <div className="tl-meta">
           {row.skipped.length > 0 && (
             <span>Also proposed {row.skipped.join(', ')}: skipped (one tool per step)</span>
@@ -103,9 +107,27 @@ function TraceRow({ row }: { row: Row }) {
 }
 
 /** The flight recorder: every model decision, tool call, policy decision and approval of one run. */
-export function TraceView({ trace, summary = true }: { trace: Trace; summary?: boolean }) {
+export function TraceView({
+  trace,
+  summary = true,
+  startedHere = false,
+}: {
+  trace: Trace;
+  summary?: boolean;
+  /** True for a run the user just started on this page: its steps animate as they are recorded. */
+  startedHere?: boolean;
+}) {
   const { run } = trace;
   const rows = buildRows(trace);
+  const fresh = useArrivals(
+    run.id,
+    rows.flatMap((r) => [
+      rowKey(r.key),
+      ...r.attemptLines.map((l, i) => attemptKey(r.key, i, l.text)),
+      ...(r.stamp ? [stampKey(r.key)] : []),
+    ]),
+    startedHere,
+  );
   const live = UNFINISHED.includes(run.status);
   const tokens =
     run.llmMode === 'fake'
@@ -129,7 +151,7 @@ export function TraceView({ trace, summary = true }: { trace: Trace; summary?: b
       ) : (
         <ol className={`timeline${live ? ' live' : ''}`}>
           {rows.map((r) => (
-            <TraceRow key={r.key} row={r} />
+            <TraceRow key={r.key} row={r} fresh={fresh} />
           ))}
         </ol>
       )}

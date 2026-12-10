@@ -690,3 +690,86 @@ nav.side a.active {
   display: flex;
   gap: var(--space-2);
 }
+
+/* Buttons: one set of hover, pressed and focus states; async buttons show a working mark. */
+button,
+a.button {
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
+}
+button:active:not(:disabled),
+a.button:active {
+  transform: translateY(1px);
+}
+a.button:hover {
+  background: #2233b0;
+}
+button[disabled] {
+  cursor: not-allowed;
+}
+.working {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spinner {
+  width: 0.75em;
+  height: 0.75em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+  flex: none;
+}
+
+/* Compile pipeline: the ultramarine bar slides to the current stage when a stage completes. */
+.pipeline-wrap {
+  position: relative;
+}
+.pipeline-wrap .pipe-bar {
+  position: absolute;
+  top: 0;
+  left: calc(var(--stage) * 25%);
+  width: 25%;
+  height: 3px;
+  background: var(--ultramarine);
+  border-top-left-radius: var(--radius-panel);
+  transition: left 240ms ease-out;
+}
+
+/* Collapsibles open and close smoothly where the browser supports it; elsewhere they just open. */
+:root {
+  interpolate-size: allow-keywords;
+}
+details::details-content {
+  height: 0;
+  opacity: 0;
+  overflow: clip;
+  transition:
+    height 200ms ease-out,
+    opacity 200ms ease-out,
+    content-visibility 200ms allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
+  }
+}
+.pipeline li.current {
+  /* The sliding .pipe-bar draws the current stage's top edge. */
+  border-top-color: var(--hairline);
+}
+.pipeline-wrap .pipe-bar {
+  z-index: 1;
+}

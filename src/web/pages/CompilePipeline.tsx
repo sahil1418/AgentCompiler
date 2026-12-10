@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, type CompileResult } from '../http';
 import { useWorkspace } from '../session';
@@ -58,14 +59,20 @@ export function CompilePipeline({ result, saved }: { result: CompileResult | nul
         : '',
     },
   ];
+  // The bar marks the current stage and slides when a stage completes (CSS transition on --stage).
+  const current = stages.findIndex((st) => st.state === 'current');
+  const at = current >= 0 ? current : saved ? 3 : -1;
   return (
-    <ol className="pipeline" aria-label="Compile progress">
-      {stages.map((s) => (
-        <li key={s.name} className={s.state} aria-current={s.state === 'current' ? 'step' : undefined}>
-          <strong>{s.name}</strong>
-          <span className="num">{s.note || ' '}</span>
-        </li>
-      ))}
-    </ol>
+    <div className="pipeline-wrap">
+      <ol className="pipeline" aria-label="Compile progress">
+        {stages.map((s) => (
+          <li key={s.name} className={s.state} aria-current={s.state === 'current' ? 'step' : undefined}>
+            <strong>{s.name}</strong>
+            <span className="num">{s.note || ' '}</span>
+          </li>
+        ))}
+      </ol>
+      {at >= 0 && <span className="pipe-bar" aria-hidden="true" style={{ '--stage': at } as CSSProperties} />}
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import { useWorkspace } from '../session';
 import { presetLabel } from '../labels';
 import { CompilePipeline } from './CompilePipeline';
 import { CompileReview } from './CompileReview';
+import { Working } from '../Working';
 import { RealAiOption } from './RealAiOption';
 
 /** Screen 3: describe a new agent (fake presets or free text in real mode), then review the result. */
@@ -115,7 +116,7 @@ function Describe() {
         )}
         <div>
           <button type="submit" disabled={!description.trim() || start.isPending}>
-            {start.isPending ? 'Compiling…' : 'Compile'}
+            <Working busy={start.isPending} idle="Compile" working="Compiling…" />
           </button>
         </div>
         {start.error && <p className="error">{start.error.message}</p>}

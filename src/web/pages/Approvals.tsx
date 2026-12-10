@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, inr, type Approval, type LlmMode, type Message, type Run, type ToolCall } from '../http';
 import { useMe, useWorkspace } from '../session';
+import { Working } from '../Working';
 import { ModeBadge, MoneyStamp, StatusBadge } from './Trace';
 import type { Stamp } from './trace-rows';
 
@@ -92,10 +93,18 @@ function RowDecision({ row }: { row: InboxRow }) {
     <div className="stack" style={{ gap: 'var(--space-1)' }}>
       <div className="row-actions">
         <button onClick={() => decide.mutate('approve')} disabled={decide.isPending}>
-          Approve
+          <Working
+            busy={decide.isPending && decide.variables === 'approve'}
+            idle="Approve"
+            working="Approving…"
+          />
         </button>
         <button className="secondary" onClick={() => decide.mutate('reject')} disabled={decide.isPending}>
-          Reject
+          <Working
+            busy={decide.isPending && decide.variables === 'reject'}
+            idle="Reject"
+            working="Rejecting…"
+          />
         </button>
       </div>
       {decide.error && <span className="error">{decide.error.message}</span>}
@@ -156,10 +165,18 @@ export function ApprovalDetail() {
           </label>
           <div className="row">
             <button onClick={() => decide.mutate('approve')} disabled={decide.isPending}>
-              Approve
+              <Working
+                busy={decide.isPending && decide.variables === 'approve'}
+                idle="Approve"
+                working="Approving…"
+              />
             </button>
             <button className="secondary" onClick={() => decide.mutate('reject')} disabled={decide.isPending}>
-              Reject
+              <Working
+                busy={decide.isPending && decide.variables === 'reject'}
+                idle="Reject"
+                working="Rejecting…"
+              />
             </button>
           </div>
           {decide.error && <p className="error">{decide.error.message}</p>}

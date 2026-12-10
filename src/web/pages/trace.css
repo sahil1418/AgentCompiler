@@ -175,8 +175,22 @@
   flex-basis: 100%;
 }
 
-/* Live: the newest row's rail segment grows in as its record arrives. */
-@keyframes rail-fill {
+/* Live: an open end below the newest step while the run is still going (static, no motion). */
+.timeline.live .tl-row:last-child .tl-rail::after {
+  content: '';
+  position: absolute;
+  top: 0.6rem;
+  height: 1.5rem;
+  width: 1px;
+  background: repeating-linear-gradient(to bottom, var(--hairline-strong) 0 3px, transparent 3px 6px);
+}
+
+/*
+ * Motion, only for records that arrive while the page is open (the .is-new / .is-printed classes are
+ * set once per new record, never on first load or on a poll that brings nothing new). 120–240 ms,
+ * ease-out; the reduced-motion rule in styles.css turns all of it off.
+ */
+@keyframes rail-extend {
   from {
     transform: scaleY(0);
   }
@@ -184,18 +198,72 @@
     transform: scaleY(1);
   }
 }
-.timeline.live .tl-row:last-child .tl-rail::before {
-  transform-origin: top;
-  animation: rail-fill 600ms ease-out;
+@keyframes marker-pulse {
+  from {
+    box-shadow: 0 0 0 0 var(--pulse);
+  }
+  to {
+    box-shadow: 0 0 0 7px transparent;
+  }
 }
-.timeline.live .tl-row:last-child .tl-rail::after {
-  /* An open end below the newest step while the run is still going. */
-  content: '';
-  position: absolute;
-  top: 0.6rem;
-  height: 1.5rem;
-  width: 1px;
-  background: repeating-linear-gradient(to bottom, var(--hairline-strong) 0 3px, transparent 3px 6px);
+@keyframes row-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes stamp-print {
+  from {
+    transform: scale(0.98);
+    border-color: transparent;
+    opacity: 0.4;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.tl-row {
+  --pulse: color-mix(in srgb, var(--graphite-2) 45%, transparent);
+}
+.tl-row.tone-executed {
+  --pulse: color-mix(in srgb, var(--executed) 45%, transparent);
+}
+.tl-row.tone-awaiting {
+  --pulse: color-mix(in srgb, var(--awaiting) 45%, transparent);
+}
+.tl-row.tone-blocked {
+  --pulse: color-mix(in srgb, var(--blocked) 45%, transparent);
+}
+.tl-row.tone-retry {
+  --pulse: color-mix(in srgb, var(--retry) 45%, transparent);
+}
+.tl-row.is-new .tl-rail::before {
+  transform-origin: top;
+  animation: rail-extend 200ms ease-out both;
+}
+.tl-row.is-new .tl-marker {
+  /* A ring that expands once and fades: the one "something was recorded" signal. */
+  animation: marker-pulse 240ms ease-out 160ms both;
+}
+.tl-row.is-new .tl-body {
+  animation: row-arrive 200ms ease-out both;
+}
+.stamp {
+  transition:
+    border-color 240ms ease-out,
+    color 240ms ease-out;
+}
+.stamp-title {
+  transition: color 240ms ease-out;
+}
+.stamp.is-printed {
+  transform-origin: left top;
+  animation: stamp-print 200ms ease-out both;
 }
 
 /* Retry attempts: one line per recorded attempt, in violet; the final one in its outcome colour. */
@@ -224,4 +292,24 @@
 }
 .tl-attempts .tone-blocked {
   color: var(--blocked);
+}
+.tl-attempts li {
+  position: relative;
+}
+.tl-attempts li::before {
+  /* Each attempt's marker, on the violet line. */
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-3) - 4px);
+  top: 0.45em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tl-attempts li > span:first-child {
+  color: var(--graphite-2);
+}
+.tl-attempts li.is-new {
+  animation: row-arrive 180ms ease-out both;
 }
