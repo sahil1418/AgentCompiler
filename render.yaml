@@ -9,7 +9,9 @@ services:
     # --include=dev: the build needs TypeScript and Vite, which npm would skip when NODE_ENV=production.
     buildCommand: npm ci --include=dev && npm run build
     # Migrations run at startup under an advisory lock (no pre-deploy step on the free plan).
-    startCommand: npm start
+    # node directly, not `npm start`: npm and its shell did not pass Render's stop signal on, so our
+    # SIGTERM handler (finish or give up the run's lease) never ran on restarts (P7 restart test).
+    startCommand: node --max-old-space-size=384 dist/server/index.js
     # /healthz never touches the database, so health checks don't keep Neon awake.
     healthCheckPath: /healthz
     autoDeploy: true
@@ -25,4 +27,9 @@ services:
         generateValue: true
       - key: VISITOR_HASH_SALT
         generateValue: true
+      # Measured on the live app (P7): X-Forwarded-For arrives as "<client>, <Cloudflare edge>, <Render 10.x>"
+      # over a 127.0.0.1 socket, so the client is exactly 3 trusted hops in. Fewer = a shared proxy IP for
+      # everyone; more = the visitor's own (fakeable) header entry.
+      - key: TRUST_PROXY_HOPS
+        value: "3"
       # AI keys are optional and only added in phase 3.

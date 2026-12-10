@@ -20,6 +20,11 @@ What that means in practice:
 - **The app sleeps** after 15 minutes without visitors and takes about a minute to wake. **Background work pauses while it sleeps** and resumes when someone opens the app.
 - **The database sleeps** after 5 minutes without queries. The app is built to let it: health checks never touch the database, and nothing polls it while idle.
 
+## Known limitations
+
+- **Per-visitor limits are approximate.** Demo creation (3 per hour) and sign-in attempts (10 per minute) are limited per client IP. On the live app the client IP is taken 3 trusted proxy hops in (Cloudflare, then Render), which was checked from one machine: it matches Cloudflare's client IP, and a faked `X-Forwarded-For` header is ignored. Not verified: that two different devices get different keys. Mobile carriers often put many users behind one shared, changing address (carrier-grade NAT), so one visitor can appear as several, and several reviewers can share one. The global cap of 30 active demo workspaces still bounds the total. IPv6 clients are keyed on their /64 network.
+- **Recovery after a restart was tested, a hard crash at every point was not.** On the live app, a run interrupted by an instance restart (after its refund was proposed, before it ran) was taken over by the new instance when its 30-second lease expired, and finished with exactly one refund. Hard-crash recovery at every crash point (T-RUN-04) is planned for Phase 8 and is not verified.
+
 ## Local setup (Windows)
 
 You need **Node 24** and **Git**, then PostgreSQL 17, either native or through Docker.
