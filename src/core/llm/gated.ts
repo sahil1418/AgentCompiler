@@ -6,6 +6,7 @@ import {
   reserveQuota,
   settleQuota,
   type QuotaLimits,
+  RATE_LIMITED_MESSAGE,
 } from './quota.js';
 import type { LlmProvider, NeutralRequest } from './types.js';
 
@@ -66,7 +67,7 @@ export async function callWithQuota<T extends { usage: { inputTokens: number; ou
         await markAppDayExhausted(deps.db, deps.limits);
         throw new AppError('QUOTA_EXHAUSTED', QUOTA_EXHAUSTED_MESSAGE, 429);
       }
-      throw new AppError('RATE_LIMITED', 'The AI is busy right now. Retrying shortly.', 429);
+      throw new AppError('RATE_LIMITED', RATE_LIMITED_MESSAGE, 429);
     }
     await settleQuota(deps.db, callId, {
       ok: false,

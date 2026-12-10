@@ -24,12 +24,13 @@ export const SPEC_LIMIT_MAX = {
 } as const;
 
 /**
- * Models a spec may name (SPEC §6.3). Confirmed in phase 3 by the provider smoke test; until then
- * these are the candidates. A spec's model is pinned per version.
+ * Models a spec may name (SPEC §6.3). A spec's model is pinned per version. The first entry is the
+ * default for new specs: Groq's gpt-oss-120b, confirmed by the phase 3 smoke test (D32). Gemini stays
+ * so versions saved before phase 3 still validate.
  */
 export const MODEL_ALLOWLIST: ReadonlyArray<{ provider: 'gemini' | 'groq'; id: string }> = [
+  { provider: 'groq', id: 'openai/gpt-oss-120b' },
   { provider: 'gemini', id: 'gemini-2.5-flash' },
-  { provider: 'groq', id: 'llama-3.3-70b-versatile' },
 ];
 
 export const DEFAULT_MODEL = MODEL_ALLOWLIST[0]!; // the list is a non-empty constant

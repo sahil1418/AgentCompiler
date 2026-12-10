@@ -23,9 +23,14 @@ export type QuotaCallContext = {
 };
 
 /** The fixed message for a used-up day (SPEC §12.4). */
+/** Per-minute limit (ours or the provider's). Runs wait and retry by themselves; compiles are retried by hand. */
+export const RATE_LIMITED_MESSAGE =
+  'The free AI tier allows only a few requests a minute. Wait a minute and try again; nothing was lost.';
+
 export const QUOTA_EXHAUSTED_MESSAGE =
-  "Our AI assistant has reached today's free usage limit. Anything already confirmed stays in place. " +
-  'You can continue in fake-AI mode, or try again after the daily reset.';
+  "Real AI has used today's free limit. Anything already confirmed stays in place. To keep going, start " +
+  'a new conversation or compile in fake-AI mode and pick a preset (no AI quota needed), or come back ' +
+  'after the daily reset at 00:00 UTC.';
 
 const NO_TOKEN_LIMIT = Number.MAX_SAFE_INTEGER;
 type Limit = { requests: number; tokens: number };
@@ -101,7 +106,7 @@ export async function reserveQuota(
         RETURNING requests`);
       if (r.rows.length === 0) {
         if (s.kind === 'minute') {
-          throw new AppError('RATE_LIMITED', 'The AI is busy right now. Retrying shortly.', 429);
+          throw new AppError('RATE_LIMITED', RATE_LIMITED_MESSAGE, 429);
         }
         throw new AppError('QUOTA_EXHAUSTED', QUOTA_EXHAUSTED_MESSAGE, 429);
       }

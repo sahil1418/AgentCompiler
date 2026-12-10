@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, type AgentRow, type LlmMode, type Message, type Presets, type Trace } from '../http';
 import { pollWhileUnfinished, useWorkspace } from '../session';
 import { FaultPanel } from './FaultPanel';
+import { RealAiOption } from './RealAiOption';
 import { ModeBadge, StatusBadge, TraceView } from './Trace';
 
 type ConversationView = {
@@ -34,12 +35,6 @@ function StartConversation() {
     queryKey: ['customers', ws?.id],
     queryFn: () =>
       api.get<{ customers: { id: string; name: string; email: string }[] }>(`/api/ws/${ws?.id}/customers`),
-    enabled: Boolean(ws),
-  });
-  // Fetched once when the form opens; no polling (CLAUDE.md zero-cost rules).
-  const quota = useQuery({
-    queryKey: ['quota', ws?.id],
-    queryFn: () => api.get<{ realAi: boolean; requestsLeft?: number }>(`/api/ws/${ws?.id}/quota`),
     enabled: Boolean(ws),
   });
   const runnable = agents.data?.agents.filter((a) => a.activeVersionId) ?? [];
@@ -90,16 +85,13 @@ function StartConversation() {
             <input type="radio" checked={mode === 'fake'} onChange={() => setMode('fake')} />{' '}
             <span className="badge fake">FAKE AI</span> preset messages only
           </label>
-          <label className="inline">
-            <input type="radio" checked={mode === 'real'} onChange={() => setMode('real')} /> Real AI
-            <span className="muted">
-              {quota.data
-                ? quota.data.realAi
-                  ? `(${quota.data.requestsLeft ?? 0} AI requests left today; a reply uses several)`
-                  : '(not configured on this server)'
-                : ''}
-            </span>
-          </label>
+          <RealAiOption
+            workspaceId={ws?.id}
+            checked={mode === 'real'}
+            onSelect={() => setMode('real')}
+            label="Real AI, any message"
+            perUse="one reply uses 2–5"
+          />
         </fieldset>
         <div>
           <button type="submit" disabled={!agentId || !customerId || start.isPending}>

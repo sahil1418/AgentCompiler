@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router';
 import { api, type CompileResult, type LlmMode, type Presets } from '../http';
 import { useWorkspace } from '../session';
 import { CompileReview } from './CompileReview';
+import { RealAiOption } from './RealAiOption';
 
 /** Screen 3: describe a new agent (fake presets or free text in real mode), then review the result. */
 export function Compile() {
@@ -71,10 +72,13 @@ function Describe() {
             <input type="radio" checked={mode === 'fake'} onChange={() => setMode('fake')} />{' '}
             <span className="badge fake">FAKE AI</span> scripted answers to preset descriptions, no quota used
           </label>
-          <label className="inline">
-            <input type="radio" checked={mode === 'real'} onChange={() => setMode('real')} /> Real AI, any
-            description (uses the shared free quota)
-          </label>
+          <RealAiOption
+            workspaceId={ws?.id}
+            checked={mode === 'real'}
+            onSelect={() => setMode('real')}
+            label="Real AI, any description"
+            perUse="a compile uses 2–4"
+          />
         </fieldset>
         {mode === 'fake' ? (
           <fieldset>

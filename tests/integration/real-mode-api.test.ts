@@ -115,6 +115,8 @@ describe('real mode over HTTP (stand-in provider)', () => {
       const second = await post(app, `/conversations/${conv}/messages`, { content: 'And my other order?' });
       expect(second.statusCode).toBe(429);
       expect(second.json().error.code).toBe('QUOTA_EXHAUSTED');
+      // A reviewer is always told how to keep going.
+      expect(second.json().error.message).toContain('fake-AI mode');
       const quota = await app.inject({ method: 'GET', url: `/api/ws/${w.ws}/quota`, headers: { cookie } });
       expect(quota.json()).toMatchObject({ realAi: true, requestsLeft: 0 });
 

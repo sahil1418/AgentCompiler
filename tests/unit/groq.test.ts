@@ -5,9 +5,11 @@ import { ProviderLimitError } from '../../src/core/llm/gated.js';
 import {
   classifyGroqError,
   createGroqClient,
+  GROQ_DEFAULT_MODEL,
   normalizeGroq,
   toGroqMessages,
 } from '../../src/core/llm/groq.js';
+import { DEFAULT_MODEL } from '../../src/core/policy/platform.js';
 
 // T-LLM-02: the Groq adapter normalizes stored responses. No network: fixtures and a stubbed fetch.
 const fx = JSON.parse(
@@ -180,5 +182,11 @@ describe('T-LLM-02 recorded Groq responses (from the smoke test)', () => {
     const msgs = toGroqMessages({ system: 's', tools: [], turns: [client.replayTurn(rec('tool-call'))] });
     expect(msgs[1]).toMatchObject({ role: 'assistant', tool_calls: [{ type: 'function' }] });
     expect(msgs[1]).not.toHaveProperty('reasoning');
+  });
+});
+
+describe('T-LLM-02 default spec model', () => {
+  it('new specs name the model the Groq adapter calls (confirmed by the smoke test)', () => {
+    expect(DEFAULT_MODEL).toEqual({ provider: 'groq', id: GROQ_DEFAULT_MODEL });
   });
 });
