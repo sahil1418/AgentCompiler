@@ -1,46 +1,105 @@
-import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { NavLink, Outlet } from 'react-router';
+import { api, ApiError } from './http';
+import { useMe, useWorkspace } from './session';
 
-type Readiness = { status: string; reason?: string; migrations?: number };
-
-/**
- * Phase 0 page. The database check runs only when the button is clicked, never on load or on a
- * timer, so viewing the page doesn't keep the free database awake (SPEC §10.11).
- */
-export function App() {
-  const [result, setResult] = useState<string>('Not checked yet.');
-  const [busy, setBusy] = useState(false);
-
-  async function checkDatabase() {
-    setBusy(true);
-    try {
-      const res = await fetch('/readyz');
-      const body = (await res.json()) as Readiness;
-      setResult(
-        body.status === 'ready'
-          ? `Database ready (${body.migrations ?? 0} migrations applied).`
-          : `Not ready: ${body.reason ?? 'unknown reason'}.`,
-      );
-    } catch {
-      setResult('Could not reach the server.');
-    } finally {
-      setBusy(false);
-    }
-  }
+/** App frame: header (user, workspace, navigation), the current screen, and the free-hosting note. */
+export function Layout() {
+  const me = useMe();
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  const logout = useMutation({
+    mutationFn: () => api.post('/api/auth/logout'),
+    onSuccess: () => {
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+      qc.setQueryData(['me'], null);
+    },
+  });
 
   return (
-    <main
-      style={{ fontFamily: 'system-ui, sans-serif', maxWidth: 640, margin: '3rem auto', lineHeight: 1.5 }}
-    >
-      <h1>AgentCompiler</h1>
-      <p>Phase 0: the skeleton is deployed. The agent features arrive in later phases.</p>
-      <button onClick={() => void checkDatabase()} disabled={busy}>
-        {busy ? 'Checking…' : 'Check database'}
-      </button>
-      <p>{result}</p>
-      <footer style={{ marginTop: '3rem', fontSize: '0.85rem', color: '#555' }}>
+    <div className="app">
+      <header className="top">
+        <strong>AgentCompiler</strong>
+        {me.data && ws && (
+          <nav>
+            <NavLink to="/" end>
+              Agents
+            </NavLink>
+            <NavLink to="/console">Test console</NavLink>
+            {ws.roles.includes('approver') && <NavLink to="/approvals">Approvals</NavLink>}
+          </nav>
+        )}
+        <span className="spacer" />
+        {me.data && (
+          <span className="who">
+            {me.data.user.name} · {ws?.name} · {ws?.roles.join(', ')}
+            <button className="link" onClick={() => logout.mutate()}>
+              Sign out
+            </button>
+          </span>
+        )}
+      </header>
+      <main>
+        {me.isPending ? (
+          <p>Loading… (the free host can take about a minute to wake up)</p>
+        ) : me.isError ? (
+          <p className="error">Could not reach the server: {me.error.message}</p>
+        ) : me.data ? (
+          ws ? (
+            <Outlet />
+          ) : (
+            <p>You are not a member of any workspace.</p>
+          )
+        ) : (
+          <SignIn />
+        )}
+      </main>
+      <footer>
         Runs on free hosting: the app sleeps after 15 minutes without visitors and takes about a minute to
         wake. Background work pauses while it sleeps.
       </footer>
-    </main>
+    </div>
+  );
+}
+
+function SignIn() {
+  const qc = useQueryClient();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const login = useMutation({
+    mutationFn: () => api.post('/api/auth/login', { email, password }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    login.mutate();
+  };
+  return (
+    <section className="card narrow">
+      <h1>Sign in</h1>
+      <p className="muted">
+        Describe an agent in plain English, compile it into a validated spec, and run it with approvals and
+        full traces.
+      </p>
+      <form onSubmit={submit} className="stack">
+        <label>
+          Email
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </label>
+        <label>
+          Password
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        <button type="submit" disabled={login.isPending}>
+          {login.isPending ? 'Signing in…' : 'Sign in'}
+        </button>
+        {login.error && (
+          <p className="error">
+            {login.error instanceof ApiError ? login.error.message : 'Could not sign in.'}
+          </p>
+        )}
+      </form>
+    </section>
   );
 }

@@ -1309,6 +1309,7 @@ All routes are JSON under `/api`. Every `/ws/:ws/…` route checks membership an
 ### Runs, conversations, approvals, faults
 | Method | Path | Role |
 |---|---|---|
+| GET | `/ws/:ws/customers` (test customers the console can act as: id, name, email) | any member |
 | POST | `/ws/:ws/conversations` `{agentId, versionId?, customerId, llmMode}` | builder |
 | POST | `/ws/:ws/conversations/:cid/messages` `{content}` → `{runId}` | builder (acting as the customer) |
 | GET | `/ws/:ws/conversations/:cid` | any member |

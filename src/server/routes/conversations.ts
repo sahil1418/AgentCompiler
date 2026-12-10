@@ -49,6 +49,19 @@ export function registerConversationRoutes(app: FastifyInstance, db: Db, opts: R
     };
   });
 
+  /** Test customers the console can act as (SPEC §4.2). Names and emails only. */
+  app.get('/api/ws/:ws/customers', async (req) => {
+    const { ws } = wsParams.parse(req.params);
+    requireWorkspaceRole(req, ws, ANY_MEMBER);
+    const rows = await db
+      .select({ id: customers.id, name: customers.name, email: customers.email })
+      .from(customers)
+      .where(eq(customers.workspaceId, ws))
+      .orderBy(customers.name)
+      .limit(100);
+    return { customers: rows };
+  });
+
   app.post('/api/ws/:ws/conversations', async (req, reply) => {
     const { ws } = wsParams.parse(req.params);
     const user = requireWorkspaceRole(req, ws, ['builder']);

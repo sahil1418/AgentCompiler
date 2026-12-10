@@ -155,6 +155,19 @@ describe('fake-mode end to end over HTTP (PLAN P5)', () => {
     ).toBe(202);
   });
 
+  it('lists only this workspace’s test customers, to any member', async () => {
+    const list = (await get(`/api/ws/${ws}/customers`, approver)).json().customers as { id: string }[];
+    expect(list.map((c) => c.id)).toContain(asha);
+    expect(list).toHaveLength(
+      (await pool.query(`SELECT count(*)::int AS n FROM customers WHERE workspace_id = $1`, [ws])).rows[0].n,
+    );
+    const empty = await pool.query(
+      `INSERT INTO workspaces (id, name) VALUES (gen_random_uuid(), 'X') RETURNING id`,
+    );
+    // Not a member of that workspace → 404 (its ID isn't even confirmed to exist, T-AUTH-02).
+    expect((await get(`/api/ws/${empty.rows[0].id}/customers`, approver)).statusCode).toBe(404);
+  });
+
   it("another workspace's conversation or run is not found", async () => {
     const other = await pool.query(
       `INSERT INTO workspaces (id, name) VALUES (gen_random_uuid(), 'Other') RETURNING id`,
