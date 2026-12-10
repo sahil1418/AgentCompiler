@@ -22,6 +22,15 @@ Smoke test, 7/7 passed (6 chat requests):
 
 Not tested live: telling a per-minute 429 from a per-day 429. That is tested against Groq's documented error format (`tests/fixtures/groq/documented.json`).
 
+## End-to-end check, local (10 Dec 2026, with the user's OK)
+
+The full app (API + worker) on a fresh local test database, real mode on, 7 real requests:
+- refund for the broken mugs (ORD-1001): 4 model steps and 3 tool calls, one refund of ₹1,798, run succeeded;
+- a follow-up question about ORD-1002 in the same conversation: one lookup, run succeeded;
+- a real compile of a short description: a structured extract mapping requests to tools, with the
+  unsupported parts (a ₹2,000 approval threshold, a conversation rule) listed with reasons;
+- the workspace quota went from 32 to 25 requests left, one per model call.
+
 ## Planned figure and our quotas
 
 SPEC §12.2 reports Groq cutting free models to **100 requests per day from 14 December 2026**, which is not on Groq's page yet. Our default therefore plans for 100 (`GROQ_REQUESTS_PER_DAY=100`); set it to the measured 1000 in the Render dashboard to use the current limit. Our quotas are about 80% of the setting (`src/core/llm/limits-config.ts`):
