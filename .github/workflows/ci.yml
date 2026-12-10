@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  # Lets CI be started by hand from the Actions tab (it showed no runs after Actions was enabled).
+  workflow_dispatch:
 
 # CI never connects to Neon and never has an AI API key (SPEC §20).
 # Tests run against the disposable Postgres 17 container below, which exists only for this job.
