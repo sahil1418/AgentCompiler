@@ -53,10 +53,17 @@ async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   app.log.info(`${signal} received, shutting down`);
+  // If closing ever hangs (a lingering connection, a stuck query), exit anyway: a process that has
+  // stopped listening but is still alive can leave the platform routing requests to a dead instance.
+  setTimeout(() => {
+    app.log.error('shutdown took over 10 s; exiting anyway');
+    process.exit(1);
+  }, 10_000).unref();
   try {
     await worker?.stop();
     await app.close();
     await pool.end();
+    app.log.info('shutdown complete');
   } finally {
     process.exit(0);
   }
