@@ -92,7 +92,7 @@ npm run db:neon:migrate | db:neon:create-app-role | db:neon:verify-roles   # sam
 npm run db:seed      # your workspace and users (password from an env var)
 npm run typecheck
 npm run lint
-npm run llm:smoke -- <provider>    # phase 3, real AI, ask first
+npm run llm:smoke -- groq    # real AI (Groq), ask first; NODE_USE_ENV_PROXY=1 behind a proxy
 npm run eval:export -- <evalRunId> # save a real eval as a historical record
 ```
 

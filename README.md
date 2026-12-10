@@ -6,7 +6,28 @@ Describe an agent in plain English. AgentCompiler turns it into a checked, versi
 - Build order and progress: [PLAN.md](PLAN.md)
 - Working rules: [CLAUDE.md](CLAUDE.md)
 
-**Status:** Phase 0. A deployed skeleton: server, migrations, health checks and CI. No agent features yet.
+**Live app:** https://agentcompiler.onrender.com
+
+**Status:** phases 0–7 are done: compiler, versions, the agent runtime with approvals, traces, fault injection, Try demo, and real AI (Groq) with quotas. Not built yet: evals and improvement (phase 9 onwards), hard-crash tests (phase 8), the inventory domain.
+
+## Start here (reviewers)
+
+The app runs on free hosting. **If it has been idle it takes about a minute to wake**: the first page may load slowly. That is expected.
+
+1. **Try demo.** Open the live app and click **Try demo**. You get your own demo workspace for 24 hours, with test customers, orders and an active *Refund assistant* agent. No sign-up. The **Acting as** menu at the top switches between a builder and an approver.
+2. **Compile an agent.** *Agents → New agent.* Pick **Fake AI** and the preset *Refund helper, amounts not given (asks questions)*, click **Compile**, answer the questions, then **Save as new version**. On the agent's page, **Activate** it. Try the preset *VIP gift cards, Slack and address changes* to see unsupported requests reported instead of invented. With **Real AI** you can type any description.
+3. **Chat as a customer.** *Test console.* Choose the agent and the customer *Asha Verma*, keep **Fake AI**, and **Start conversation**. Click the preset *Broken mugs (₹1,798 refund, automatic)*: the refund goes through by itself. Send it again: the agent says it is already refunded (no double refund).
+4. **Approval.** Send *Faulty headphones (₹7,499 refund, needs approval)*. The run stops at *waiting for approval*. Switch **Acting as** to the approver, open **Approvals**, review the frozen arguments and **Approve** (or **Reject**). Switch back: the refund is done and the customer is told. The person who started a run can never approve it.
+5. **Trace.** Each reply in the console has its trace: every model step, tool call, policy decision, approval and retry, with its result.
+6. **Fault injection.** Open *Fault injection (demo only)* under the conversation, make `create_refund` fail on its next 2 calls, and send a refund preset. The trace shows two failed attempts, retries with backoff, then exactly one refund.
+
+Other presets show the rules holding: a refund outside the 30-day window, an already-refunded item, *someone else's order* (the agent can't see it), and asking for a person.
+
+### Real AI and fake AI
+
+- **Fake AI** replaces only the model's answers with a script for the preset messages and descriptions; everything else (database, policy, approvals, tools, retries, traces) is the real code. It is labelled **FAKE AI** everywhere and uses no AI quota.
+- **Real AI** uses Groq's free tier (`openai/gpt-oss-120b`) and accepts any text. **The daily quota is small**: each demo visitor gets about 24 real-AI requests a day; one agent reply uses 2–5 and a compile 2–4. The Real AI option shows how many are left. When they run out, the option is disabled and the message says to continue with fake AI, where every feature still works. The quota resets at 00:00 UTC. A burst may also hit the per-minute limit: a run then waits about 20 seconds and continues by itself; a compile asks you to try again in a minute.
+
 
 ## Runs entirely on free tiers
 
@@ -14,7 +35,7 @@ Describe an agent in plain English. AgentCompiler turns it into a checked, versi
 |---|---|
 | App (API + worker + web page) | Render Free web service |
 | Database | Neon Free (PostgreSQL 17) |
-| AI | A free-tier API, chosen in phase 3. Optional: fake AI mode works without it. |
+| AI | Groq free tier, `openai/gpt-oss-120b` (see [docs/providers.md](docs/providers.md)). Optional: fake AI mode works without it. |
 
 What that means in practice:
 - **The app sleeps** after 15 minutes without visitors and takes about a minute to wake. **Background work pauses while it sleeps** and resumes when someone opens the app.
@@ -22,8 +43,12 @@ What that means in practice:
 
 ## Known limitations
 
-- **Per-visitor limits are approximate.** Demo creation (3 per hour) and sign-in attempts (10 per minute) are limited per client IP. On the live app the client IP is taken 3 trusted proxy hops in (Cloudflare, then Render), which was checked from one machine: it matches Cloudflare's client IP, and a faked `X-Forwarded-For` header is ignored. Not verified: that two different devices get different keys. Mobile carriers often put many users behind one shared, changing address (carrier-grade NAT), so one visitor can appear as several, and several reviewers can share one. The global cap of 30 active demo workspaces still bounds the total. IPv6 clients are keyed on their /64 network.
-- **Recovery after a restart was tested, a hard crash at every point was not.** On the live app, a run interrupted by an instance restart (after its refund was proposed, before it ran) was taken over by the new instance when its 30-second lease expired, and finished with exactly one refund. Hard-crash recovery at every crash point (T-RUN-04) is planned for Phase 8 and is not verified.
+- **No evals or improvement loop yet.** Phase 9 onwards (eval sets, scoring, promotion) is not built. Fake runs never count toward promotion, by design.
+- **Only the customer support domain.** The inventory domain is shown as "not available yet".
+- **Recovery after a restart was tested; a hard crash at every point was not.** On the live app, a run interrupted by an instance restart (after its refund was proposed, before it ran) was taken over by the new instance when its 30-second lease expired, and finished with exactly one refund. The app now also receives Render's shutdown signal and stops cleanly. Hard-crash recovery at every crash point (T-RUN-04) is planned for phase 8 and is not verified.
+- **Per-visitor limits are approximate.** Demo creation (3 per hour), sign-in attempts (10 per minute) and the per-visitor real-AI quota are keyed on the client IP. The proxy setting (3 trusted hops: Cloudflare, then Render) was checked from one machine only: the IP matches Cloudflare's client IP and a faked `X-Forwarded-For` header is ignored. Not verified: that two different devices get different keys. Mobile carriers often put many users behind one shared, changing address (carrier-grade NAT), so one visitor can appear as several, and several reviewers can share one. The global cap of 30 active demo workspaces and the app-wide daily AI quota still bound the total. IPv6 clients are keyed on their /64 network.
+- **Real AI is limited by the free tier.** About 80 requests a day for the whole app (20 kept for the owner), planned for Groq's reported cut to 100 a day from 14 December 2026. Telling a per-minute from a per-day provider limit is tested against Groq's documented error format, not live.
+- **The app sleeps on the free plan.** After 15 minutes without visitors; background work (a queued run, a retry) pauses until someone opens the app again.
 
 ## Local setup (Windows)
 
@@ -108,6 +133,7 @@ The app opens at http://localhost:5173 (the API is on port 3000).
 | `npm run db:verify-roles` | Prove `app_user` can't update or delete append-only rows |
 | `npm run db:neon:migrate` · `db:neon:create-app-role` · `db:neon:verify-roles` | The same three, against Neon, reading only `.env.neon` |
 | `npm run db:generate` | Write a new migration from schema changes |
+| `npm run llm:smoke -- groq` | Check the real provider (structured output, tool calls, replay) and print its rate limits. **Uses real free quota.** Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1`. |
 
 ## Deploying (Render Free + Neon Free)
 
@@ -136,7 +162,8 @@ npm run db:neon:verify-roles
 1. Push this repository to GitHub.
 2. In Render: **New → Blueprint**, pick the repository. It reads `render.yaml`: one **free** web service in Singapore. If Render asks for a credit card, stop: this project must stay free.
 3. In the service's environment, enter `DATABASE_URL` (app_user) and `DATABASE_URL_MIGRATIONS` (neondb_owner), both Neon **direct** strings. `SESSION_SECRET` and `VISITOR_HASH_SALT` are generated for you.
-4. Deploy. Then `/healthz` should return `{"status":"ok"}` and `/readyz` should return `{"status":"ready",…}`.
+4. Optional, for real AI: add `LLM_PROVIDER` = `groq` and `GROQ_API_KEY` (a free key from Groq's console), then **Save, rebuild, and deploy**. Without both, the app runs in fake AI mode only. `GROQ_REQUESTS_PER_DAY` defaults to 100.
+5. Deploy. Then `/healthz` should return `{"status":"ok"}` and `/readyz` should return `{"status":"ready",…}`.
 
 ## CI
 
