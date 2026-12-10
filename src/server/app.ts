@@ -6,11 +6,14 @@ import fastifyStatic from '@fastify/static';
 import type pg from 'pg';
 import { ZodError } from 'zod';
 import { AppError } from '../core/errors.js';
+import { fakeCompilerModel } from '../core/llm/fake/compile-presets.js';
 import { createDb, type Db } from '../db/client.js';
 import { registerSessionLoader } from './auth/guards.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerAgentRoutes } from './routes/agents.js';
 import { registerApprovalRoutes } from './routes/approvals.js';
+import { registerCompilerRoutes } from './routes/compiler.js';
 import { registerConversationRoutes } from './routes/conversations.js';
 import { registerRunRoutes } from './routes/runs.js';
 import { registerToolRoutes } from './routes/tools.js';
@@ -79,6 +82,18 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerToolRoutes(app);
   const wakeWorker = opts.wakeWorker ?? (() => undefined);
   registerConversationRoutes(app, db, { wakeWorker, realAiConfigured: opts.realAiConfigured ?? false });
+  registerCompilerRoutes(app, db, {
+    // Real-AI compiling arrives with the real provider (phase 3); until then real mode is refused.
+    compilerModelFor: (mode) => {
+      if (mode === 'fake') return fakeCompilerModel;
+      throw new AppError(
+        'REAL_AI_NOT_CONFIGURED',
+        'Real AI is not configured on this server. Use fake AI mode.',
+        409,
+      );
+    },
+  });
+  registerAgentRoutes(app, db);
   registerRunRoutes(app, db, { wakeWorker });
   registerApprovalRoutes(app, db, { wakeWorker });
   await opts.register?.(app, db);

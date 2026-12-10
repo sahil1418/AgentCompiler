@@ -8,6 +8,7 @@ import { hitRateLimit } from '../../db/repos/rate-limits.js';
 import { loadConversation, loadConversationMessages } from '../../db/repos/runtime.js';
 import { agents, agentVersions, conversations, customers, messages, runs } from '../../db/schema/index.js';
 import { requireUser, requireWorkspaceRole, type Role } from '../auth/guards.js';
+import { compilePresetList } from './compiler.js';
 
 const ANY_MEMBER: Role[] = ['builder', 'approver', 'admin'];
 const UNFINISHED = ['queued', 'running', 'waiting_approval'];
@@ -34,10 +35,11 @@ const messageBody = z.object({ content: z.string().trim().min(1).max(2000) }).st
 const notFound = () => new AppError('NOT_FOUND', 'Not found.', 404);
 
 export function registerConversationRoutes(app: FastifyInstance, db: Db, opts: RuntimeRouteOptions): void {
-  /** The fixed customer messages fake mode accepts (SPEC §12.5). */
+  /** The fixed agent descriptions and customer messages fake mode accepts (SPEC §12.5). */
   app.get('/api/fake-presets', async (req) => {
     requireUser(req);
     return {
+      agentDescriptions: compilePresetList(),
       customerMessages: CUSTOMER_PRESETS.map((p) => ({
         key: p.key,
         label: p.label,

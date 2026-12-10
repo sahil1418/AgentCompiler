@@ -424,17 +424,18 @@ type CompileResult = {
       "id": "q1",
       "field": "tools.create_refund.constraints.maxAmountPaise",
       "question": "What is the largest single refund the agent may issue?",
-      "hint": "The platform maximum is ₹20,000."
+      "hint": "The platform maximum is ₹20,000.00."
     },
     {
       "id": "q2",
       "field": "tools.create_refund.constraints.approvalAbovePaise",
       "question": "Above what amount should a person approve the refund first?",
-      "hint": "The platform requires approval above ₹5,000. You can choose a lower threshold, not a higher one."
+      "hint": "The platform requires approval above ₹5,000.00. You can choose a lower threshold, not a higher one."
     }
   ],
   "defaulted": [
     { "field": "tools.create_refund.constraints.windowDays", "value": 30, "reason": "Not specified; platform default." },
+    { "field": "tools.create_refund.constraints.allowedReasons", "value": ["damaged", "not_received", "wrong_item"], "reason": "Not specified; platform default." },
     { "field": "tools.create_refund.constraints.maxPerRun", "value": 1, "reason": "Not specified; platform default." }
   ],
   "draftSpec": null,
@@ -1291,10 +1292,11 @@ All routes are JSON under `/api`. Every `/ws/:ws/…` route checks membership an
 | Method | Path | Role |
 |---|---|---|
 | GET | `/tools?domain=` | signed in |
-| GET | `/fake-presets` (the customer messages fake mode accepts, §12.5) | signed in |
+| GET | `/fake-presets` (the agent descriptions and customer messages fake mode accepts, §12.5) | signed in |
 | POST | `/ws/:ws/compile-sessions` `{domain, description, llmMode, agentId?}` → `CompileResult` | builder |
-| POST | `/ws/:ws/compile-sessions/:id/answers` `{answers}` → `CompileResult` | builder |
-| PUT | `/ws/:ws/compile-sessions/:id/draft` `{spec}` → re-validated `CompileResult` | builder |
+| GET | `/ws/:ws/compile-sessions/:id` → `CompileResult` (reloads the review screen) | builder |
+| POST | `/ws/:ws/compile-sessions/:id/answers` `{answers: [{field, value}]}` → `CompileResult` | builder |
+| PUT | `/ws/:ws/compile-sessions/:id/draft` `{spec}` → re-validated `CompileResult` (deferred with JSON editing, PLAN Option A) | builder |
 | POST | `/ws/:ws/compile-sessions/:id/save` `{acknowledgeUnsupported: true}` → `{agentId, versionId}` | builder |
 
 ### Agents and versions
@@ -1589,6 +1591,7 @@ Fastify's pino JSON logs to stdout, with `runId` and `workspaceId` on run-relate
 | D27 | One run per conversation | **Decided (phase 5, approved):** a message while the conversation has a queued, running or waiting run is refused with `RUN_IN_PROGRESS` (409). The conversation row is locked while the run is created. | Runs of one conversation can't interleave tool results or replies. Alternatives: queue later messages (more states), or parallel runs (confusing traces, two refunds racing on the DB constraints). |
 | D28 | Non-transient tool errors | **Decided (phase 5, approved):** unique (23505), check (23514) and foreign-key (23503) violations, and any other error not listed as transient, are permanent. The tool transaction rolls back in full; then a separate transaction that still checks the lease token records the call as `failed` with code `DB_<constraint>` (or the error's own code) and writes a `tool_failed_permanently` audit entry, and a warning is logged. The error goes back to the model as an error result; never retried. Serialization failures, deadlocks and lock or statement timeouts stay transient and retryable (§10.8). | A constraint firing means the gateway's own recheck missed something (invariant 5); the audit entry and warning make that visible, and the agent can hand off. |
 | D29 | Preview denials | **Decided (phase 5, approved):** a denial in the read-only preview (§9.5 step 5) is final for that call; only an allow goes on to the locked recheck, which decides again. | Fail-closed: the preview reads committed data only, and a denial needs no lock. An allow never authorizes anything. |
+| D30 | Compiler details | **Decided (phase 4):** (1) Every constraint value in a draft comes from code: the builder's value (stated in the description, or an answer; the latest answer wins), else the platform default. A value the model writes is dropped, so the model can never set a money threshold. Code also sets `schemaVersion`, `domain`, `trigger` and the pinned `model`. (2) Answers are keyed by field path (`tools.create_refund.constraints.maxAmountPaise`), money in paise; an answer looser than the platform is refused with `ANSWER_LOOSER_THAN_PLATFORM`, never clamped. (3) A session's history (description, each model exchange raw and parsed, answers, save) lives in `compile_sessions.exchanges`; the result is recomputed from it, and an answer round only lands if the exchange count is unchanged (no lost update). (4) The first activation, and any activation until eval suites exist (phase 9), is direct; it re-validates the spec and writes an `activated` event and an audit entry. (5) Real-mode compiling returns `REAL_AI_NOT_CONFIGURED` until phase 3, and inventory returns `DOMAIN_NOT_AVAILABLE` until phase 12. | One source of truth for the session, and the model only maps requests and writes behaviour text; money and limits stay with the builder and the platform. Alternative considered: let the model's values stand unless the builder overrides them (would let an invented threshold reach a saved spec). |
 
 ---
 
