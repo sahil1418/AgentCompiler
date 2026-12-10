@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, inr, type Approval, type LlmMode, type Message, type Run, type ToolCall } from '../http';
 import { useWorkspace } from '../session';
-import { ModeBadge, StatusBadge } from './Trace';
+import { ModeBadge, MoneyStamp, StatusBadge } from './Trace';
+import type { Stamp } from './trace-rows';
 
 type InboxRow = Approval & { llmMode: LlmMode; startedByUserId: string | null };
 
@@ -104,11 +105,8 @@ export function ApprovalDetail() {
         <span className="spacer" />
         {run && <Link to={`/runs/${run.id}`}>Full trace</Link>}
       </div>
-      <div className="card">
-        <p>
-          <strong>{approval.summary}</strong>
-        </p>
-        {approval.amountPaise !== null && <p>Amount (computed by code): {inr(approval.amountPaise)}</p>}
+      <div className="card stack">
+        <MoneyStamp stamp={approvalStamp(approval)} />
         <p className="muted">
           Frozen arguments: exactly these run if approved, after the data is checked again.
         </p>
@@ -152,4 +150,20 @@ export function ApprovalDetail() {
       </div>
     </section>
   );
+}
+
+/** The same stamp the trace uses, from the approval record (its amount was computed by the backend). */
+function approvalStamp(a: Approval): Stamp {
+  const decided: Record<string, { title: string; tone: Stamp['tone'] }> = {
+    approved: { title: 'Approved', tone: 'executed' },
+    rejected: { title: 'Rejected', tone: 'blocked' },
+    expired: { title: 'Approval expired', tone: 'blocked' },
+  };
+  const head = decided[a.status] ?? { title: 'Approval requested', tone: 'awaiting' as const };
+  return {
+    ...head,
+    amountPaise: a.amountPaise,
+    detail: a.summary,
+    decision: a.note ? `Note: “${a.note}”` : null,
+  };
 }

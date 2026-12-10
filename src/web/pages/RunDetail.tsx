@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { api, type Trace } from '../http';
 import { pollWhileUnfinished, useWorkspace } from '../session';
-import { TraceView } from './Trace';
+import { modelLabel, TraceView } from './Trace';
 
 /** Screen 6: the full trace of one run, polled only while it is unfinished and the tab is visible. */
 export function RunDetail() {
@@ -26,7 +26,7 @@ export function RunDetail() {
         {run.conversationId && <Link to={`/console/${run.conversationId}`}>Conversation</Link>}
       </div>
       <p className="muted">
-        Model: {run.provider}/{run.model} · started {new Date(run.createdAt).toLocaleString()}
+        {modelLabel(run)} · started {new Date(run.createdAt).toLocaleString()}
         {run.finishedAt && ` · finished ${new Date(run.finishedAt).toLocaleString()}`}
       </p>
       <TraceView trace={trace.data} />

@@ -94,7 +94,7 @@ describe('trace rows (round 1 UI): only recorded values, one row per model decis
   it('stamps a refund with the amount the backend recorded, and shows nothing it did not record', () => {
     const executed = buildRows(
       trace({
-        steps: [llm(0, 0, [{}]), tool(1, 10)],
+        steps: [llm(0, 0, [{}]), tool(1, 5216)],
         toolCalls: [
           call(0, 'create_refund', {
             attempts: 3,
@@ -109,8 +109,14 @@ describe('trace rows (round 1 UI): only recorded values, one row per model decis
       amountPaise: 179800,
       tone: 'executed',
     });
-    expect(executed?.attempts).toBe(3);
+    expect(executed?.sentence).toBe('Refund ₹1,798.00 → executed');
     expect(executed?.tone).toBe('retry');
+    // Only the count and the final result's time are recorded, so earlier attempts carry no time.
+    expect(executed?.attemptLines.map((l) => [formatOffset(l.offsetMs), l.text])).toEqual([
+      ['', 'Attempt 1 failed: temporary error, retried'],
+      ['', 'Attempt 2 failed: temporary error, retried'],
+      ['+5.22s', 'Attempt 3 succeeded'],
+    ]);
 
     const noAmount = buildRows(
       trace({
@@ -121,6 +127,22 @@ describe('trace rows (round 1 UI): only recorded values, one row per model decis
       } as Partial<Trace>),
     )[0];
     expect(noAmount?.stamp).toMatchObject({ title: 'Approval requested', amountPaise: null });
+  });
+
+  it('says a refund executed after approval only when the approval record says approved', () => {
+    const rows = (status: string) =>
+      buildRows(
+        trace({
+          steps: [llm(0, 0, [{}]), tool(1, 9000)],
+          toolCalls: [call(0, 'create_refund', { attempts: 1, result: { amountPaise: 749900 } })],
+          approvals: [
+            { id: 'a1', toolCallId: 'call0', status, amountPaise: 749900, decidedAt: at(8900), note: null },
+          ],
+        } as unknown as Partial<Trace>),
+      )[0];
+    expect(rows('approved')?.sentence).toBe('Refund ₹7,499.00 → executed after approval');
+    expect(rows('approved')?.attemptLines).toEqual([]);
+    expect(rows('approved')?.stamp?.decision).toBe('Approved at +8.90s');
   });
 
   it('shows a policy denial with its recorded reason', () => {

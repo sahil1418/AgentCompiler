@@ -1,5 +1,5 @@
 import { inr, UNFINISHED, type LlmMode, type Trace } from '../http';
-import { buildRows, formatOffset, type Row } from './trace-rows';
+import { buildRows, formatOffset, type Row, type Stamp } from './trace-rows';
 import './trace.css';
 
 /** The mode that drove the model, as an instrument label. FAKE AI is labelled wherever it applies (§12.5). */
@@ -35,6 +35,29 @@ export function StatusBadge({ status }: { status: string }) {
   return <span className={`badge st-${status}`}>{text}</span>;
 }
 
+/**
+ * A money event as a stamped block: status-coloured border, the amount in large tabular figures, and
+ * "computed by code" only when the backend recorded the amount (refunds are never AI-supplied).
+ */
+export function MoneyStamp({ stamp }: { stamp: Stamp }) {
+  return (
+    <div className={`stamp tone-${stamp.tone}`}>
+      <div className="stamp-head">
+        <span className="stamp-title">{stamp.title}</span>
+        {stamp.amountPaise !== null && <span className="stamp-computed">computed by code</span>}
+      </div>
+      {stamp.amountPaise !== null && <div className="stamp-amount num">{inr(stamp.amountPaise)}</div>}
+      {stamp.detail && <div className="stamp-detail">{stamp.detail}</div>}
+      {stamp.decision && <div className="stamp-detail">{stamp.decision}</div>}
+    </div>
+  );
+}
+
+/** "Fake AI · scripted" or "Groq · openai/gpt-oss-120b", from the run's recorded mode and model. */
+export function modelLabel(run: { llmMode: LlmMode; provider: string; model: string }): string {
+  return run.llmMode === 'fake' ? 'Fake AI · scripted' : `${providerName(run.provider)} · ${run.model}`;
+}
+
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
 function TraceRow({ row }: { row: Row }) {
@@ -51,21 +74,18 @@ function TraceRow({ row }: { row: Row }) {
             <strong>Blocked by policy.</strong> {row.denial}
           </p>
         )}
-        {row.stamp && (
-          <div className={`stamp tone-${row.stamp.tone}`}>
-            <div className="stamp-head">
-              <span className="stamp-title">{row.stamp.title}</span>
-              {row.stamp.amountPaise !== null && <span className="stamp-computed">computed by code</span>}
-            </div>
-            {row.stamp.amountPaise !== null && (
-              <div className="stamp-amount num">{inr(row.stamp.amountPaise)}</div>
-            )}
-            {row.stamp.detail && <div className="stamp-detail">{row.stamp.detail}</div>}
-            {row.stamp.decision && <div className="stamp-detail">{row.stamp.decision}</div>}
-          </div>
+        {row.attemptLines.length > 0 && (
+          <ol className="tl-attempts">
+            {row.attemptLines.map((l, i) => (
+              <li key={i} className={`tone-${l.tone}`}>
+                <span className="num">{formatOffset(l.offsetMs)}</span>
+                <span>{l.text}</span>
+              </li>
+            ))}
+          </ol>
         )}
+        {row.stamp && <MoneyStamp stamp={row.stamp} />}
         <div className="tl-meta">
-          {row.attempts !== null && <span className="tl-retry num">{row.attempts} attempts</span>}
           {row.skipped.length > 0 && (
             <span>Also proposed {row.skipped.join(', ')}: skipped (one tool per step)</span>
           )}

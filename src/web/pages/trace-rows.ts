@@ -17,6 +17,13 @@ export type Stamp = {
   decision: string | null;
 };
 
+/**
+ * The database records how many attempts a tool call took and its final error or result, not each
+ * attempt's time or cause. So earlier attempts are listed without times, and the final attempt carries
+ * the time its result was recorded (the tool step), which explains the gap a retry backoff leaves.
+ */
+export type AttemptLine = { text: string; tone: Tone; offsetMs: number | null };
+
 export type Row = {
   key: string;
   /** Milliseconds from the run's first recorded step, or null if the record has no time. */
@@ -25,7 +32,8 @@ export type Row = {
   tone: Tone;
   stamp: Stamp | null;
   denial: string | null;
-  attempts: number | null;
+  /** One line per recorded attempt, only when the call took more than one. */
+  attemptLines: AttemptLine[];
   skipped: string[];
   tokens: string | null;
   inspect: Record<string, unknown>;
@@ -83,7 +91,7 @@ function toneOf(call: ToolCall): Tone {
 }
 
 /** One short sentence for a tool call and its result, from the recorded arguments and result only. */
-function callSentence(call: ToolCall): string {
+function callSentence(call: ToolCall, approved: boolean): string {
   const args = obj(call.args);
   const res = obj(call.result);
   const failed = call.status === 'failed' || call.status === 'failed_retryable';
@@ -113,8 +121,12 @@ function callSentence(call: ToolCall): string {
       const reasons = Array.isArray(res.reasons) ? res.reasons.filter((r) => typeof r === 'string') : [];
       return `Checked refund eligibility → not eligible${reasons[0] ? `: ${String(reasons[0])}` : ''}`;
     }
-    case 'create_refund':
+    case 'create_refund': {
+      const amount = num(res.amountPaise);
+      if (call.status === 'succeeded' && amount !== null)
+        return `Refund ${inr(amount)} → executed${approved ? ' after approval' : ''}`;
       return `Requested a refund → ${err ?? status}`;
+    }
     case 'handoff_to_human':
       return `Handed the conversation to a person → ${err ?? status}`;
     default:
@@ -166,6 +178,27 @@ function stampFor(call: ToolCall, approval: Approval | undefined, base: number |
   return null;
 }
 
+function attemptLinesOf(call: ToolCall, resultOffset: number | null): AttemptLine[] {
+  // attempts counts executions: each temporary failure (failed_retryable) and the final execution.
+  const finalExecuted = call.status === 'succeeded' || call.status === 'failed';
+  if (call.attempts < 2 && call.status !== 'failed_retryable') return [];
+  const earlier = finalExecuted ? call.attempts - 1 : call.attempts;
+  const lines: AttemptLine[] = [];
+  for (let i = 1; i <= earlier; i++)
+    lines.push({ text: `Attempt ${i} failed: temporary error, retried`, tone: 'retry', offsetMs: null });
+  if (call.status === 'succeeded')
+    lines.push({ text: `Attempt ${call.attempts} succeeded`, tone: 'executed', offsetMs: resultOffset });
+  else if (call.status === 'failed')
+    lines.push({
+      text: `Attempt ${call.attempts} failed: ${errorText(call.error) ?? 'error'}`,
+      tone: 'blocked',
+      offsetMs: resultOffset,
+    });
+  else if (call.status === 'failed_retryable')
+    lines.push({ text: `Attempt ${call.attempts + 1} scheduled`, tone: 'retry', offsetMs: null });
+  return lines;
+}
+
 function tokensOf(step: Step, fake: boolean): string | null {
   if (fake) return 'scripted';
   if (step.inputTokens === null) return null;
@@ -206,12 +239,12 @@ export function buildRows(trace: Trace): Row[] {
       rows.push({
         key: step.id,
         offsetMs: offset(step.startedAt),
-        sentence: callSentence(main),
+        sentence: callSentence(main, approval?.status === 'approved'),
         tone: toneOf(main),
         stamp: stampFor(main, approval, base),
         denial:
           policy.kind === 'deny' ? (str(policy.reason) ?? str(policy.code) ?? 'Denied by policy') : null,
-        attempts: main.attempts > 1 ? main.attempts : null,
+        attemptLines: attemptLinesOf(main, offset(toolStep?.startedAt)),
         skipped,
         tokens: tokensOf(step, fake),
         inspect,
@@ -234,7 +267,7 @@ export function buildRows(trace: Trace): Row[] {
       tone: err ? 'blocked' : text ? 'executed' : 'neutral',
       stamp: null,
       denial: null,
-      attempts: null,
+      attemptLines: [],
       skipped: [],
       tokens: tokensOf(step, fake),
       inspect,

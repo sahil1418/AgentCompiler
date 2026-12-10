@@ -188,13 +188,6 @@ function Conversation({ id }: { id: string }) {
                 </li>
               ))}
             </ul>
-            {busy && (
-              <p className="muted">
-                {latestRun?.status === 'waiting_approval'
-                  ? 'Presets are paused until the approval is decided.'
-                  : 'The agent is working on the last message.'}
-              </p>
-            )}
           </div>
         ) : (
           <form onSubmit={submit} className="row">
@@ -207,6 +200,14 @@ function Conversation({ id }: { id: string }) {
               Send
             </button>
           </form>
+        )}
+        {busy && (
+          // D27: one run per conversation; the API refuses a new message with RUN_IN_PROGRESS anyway.
+          <p className="muted">
+            {latestRun?.status === 'waiting_approval'
+              ? 'Sending is paused until an approver decides the pending refund.'
+              : 'Sending is paused until the agent finishes the current run.'}
+          </p>
         )}
         {send.error && <p className="error">{send.error.message}</p>}
         {ws?.kind === 'demo' && <FaultPanel />}
