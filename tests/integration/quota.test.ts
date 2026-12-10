@@ -260,3 +260,34 @@ describe('T-QUO-05 fake mode never consumes quota and is never chosen automatica
     });
   });
 });
+
+describe('GET /quota', () => {
+  it('says real AI is off when no limits are configured, and reports the tightest scope when on', async () => {
+    const { buildApp } = await import('../../src/server/app.js');
+    const { createSession } = await import('../../src/db/repos/sessions.js');
+    const w = await createWorld(client, 'demo');
+    const u = await client.query(
+      `INSERT INTO users (id, email, name, demo_workspace_id) VALUES (gen_random_uuid(), $1, 'Demo Builder', $2) RETURNING id`,
+      [`quota-${w.ws}@demo.invalid`, w.ws],
+    );
+    await client.query(`INSERT INTO memberships (workspace_id, user_id, role) VALUES ($1, $2, 'builder')`, [
+      w.ws,
+      u.rows[0].id,
+    ]);
+    const cookie = `sid=${await createSession(db, u.rows[0].id)}`;
+    const get = async (limits?: QuotaLimits) => {
+      const app = await buildApp({ pool, logLevel: 'silent', ...(limits ? { quotaLimits: limits } : {}) });
+      try {
+        return (
+          await app.inject({ method: 'GET', url: `/api/ws/${w.ws}/quota`, headers: { cookie } })
+        ).json();
+      } finally {
+        await app.close();
+      }
+    };
+    expect(await get()).toEqual({ realAi: false });
+    const limits = { ...LIMITS, workspacePerDay: { requests: 5, tokens: 1000 } };
+    await reserveQuota(db, limits, ctx(w), 100);
+    expect(await get(limits)).toMatchObject({ realAi: true, requestsLeft: 4, tokensLeft: 900 });
+  });
+});
